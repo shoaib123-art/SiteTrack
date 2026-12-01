@@ -1,0 +1,893 @@
+// ============================================================================
+// SiteTrack Construction Monitoring SaaS - Prisma Schema
+// Multi-tenant architecture with PostgreSQL
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum TenantPlan {
+  FREE_TRIAL
+  STANDARD
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ORG_ADMIN
+  PROJECT_MANAGER
+  PLANNER
+  CONSULTANT
+  CONTRACTOR
+  VIEWER
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CLOSED
+}
+
+enum SiteStatus {
+  ACTIVE
+  INACTIVE
+  COMPLETED
+}
+
+enum ProjectMemberRole {
+  PROJECT_MANAGER
+  PLANNER
+  CONSULTANT
+  CONTRACTOR
+  VIEWER
+}
+
+enum OrganisationType {
+  CLIENT
+  CONSULTANT
+  CONTRACTOR
+}
+
+enum StaffProfileStatus {
+  ACTIVE
+  INACTIVE
+  TERMINATED
+}
+
+enum ResponsibilityType {
+  RESPONSIBLE
+  ACCOUNTABLE
+  CONSULTED
+  INFORMED
+}
+
+enum BOQVersionStatus {
+  DRAFT
+  MAPPING
+  COMMITTED
+}
+
+enum WBSNodeType {
+  PROJECT
+  PACKAGE
+  SECTION
+  ACTIVITY
+}
+
+enum ActivityStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+}
+
+enum ProgressEntryStatus {
+  DRAFT
+  SUBMITTED
+  VERIFIED
+  APPROVED
+  REJECTED
+}
+
+enum MilestoneStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  OVERDUE
+}
+
+enum DPRStatus {
+  DRAFT
+  SUBMITTED
+  VERIFIED
+  APPROVED
+  RETURNED
+}
+
+enum VariationStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum IssuePriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IssueStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum AIJobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  TRIALING
+}
+
+// ============================================================================
+// TENANT & AUTH MODELS
+// ============================================================================
+
+model Tenant {
+  id           String       @id @default(cuid())
+  name         String
+  slug         String       @unique
+  plan         TenantPlan   @default(FREE_TRIAL)
+  status       TenantStatus @default(ACTIVE)
+  settings     Json?
+  logo         String?
+  primaryColor String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  // Relations
+  users         User[]
+  projects      Project[]
+  staffProfiles StaffProfile[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  aiJobs        AIJob[]
+  subscriptions Subscription[]
+
+  @@index([slug])
+  @@map("tenants")
+}
+
+model User {
+  id               String     @id @default(cuid())
+  tenantId         String
+  name             String?
+  email            String     @unique
+  phone            String?
+  password         String?
+  avatar           String?
+  role             UserRole   @default(ORG_ADMIN)
+  status           UserStatus @default(ACTIVE)
+  emailVerified    DateTime?
+  twoFactorEnabled Boolean    @default(false)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  // Relations
+  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  accounts        Account[]
+  sessions        Session[]
+  projectMembers  ProjectMember[]
+  attendances     Attendance[]
+  notifications   Notification[]
+  dprsAuthored    DPR[]           @relation("DPRAuthor")
+  photosUploaded  Photo[]         @relation("PhotoUploader")
+  issuesCreated   Issue[]         @relation("IssueCreator")
+  issuesAssigned  Issue[]         @relation("IssueAssignee")
+  progressEntries ProgressEntry[] @relation("ProgressEnteredBy")
+  boqUploads      BOQVersion[]    @relation("BOQUploader")
+  variationsApproved Variation[]  @relation("VariationApprover")
+  attendanceCorrectedBy Attendance[] @relation("AttendanceCorrectedBy")
+
+  @@index([tenantId])
+  @@index([email])
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ============================================================================
+// PROJECT & SITE MODELS
+// ============================================================================
+
+model Project {
+  id                     String        @id @default(cuid())
+  tenantId               String
+  name                   String
+  code                   String
+  client                 String?
+  consultant             String?
+  contractor             String?
+  fundingSource          String?
+  contractNumber         String?
+  contractType           String?
+  contractValue          Decimal?      @db.Decimal(18, 2)
+  currency               String        @default("PKR")
+  startDate              DateTime?
+  endDate                DateTime?
+  defectsLiabilityPeriod Int?          // days
+  location               String?
+  district               String?
+  province               String?
+  scopeOfWork            String?       @db.Text
+  status                 ProjectStatus @default(PLANNING)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  // Relations
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sites            Site[]
+  members          ProjectMember[]
+  wbsNodes         WBSNode[]
+  boqVersions      BOQVersion[]
+  milestones       Milestone[]
+  variations       Variation[]
+  issues           Issue[]
+  staffAssignments StaffAssignment[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([status])
+  @@map("projects")
+}
+
+model Site {
+  id               String     @id @default(cuid())
+  projectId        String
+  name             String
+  code             String?
+  address          String?
+  latitude         Float?
+  longitude        Float?
+  geofenceRadius   Float      @default(100)
+  geofencePolygon  Json?
+  sitePhoto        String?
+  accessNotes      String?    @db.Text
+  contactPerson    String?
+  scopeDescription String?    @db.Text
+  budget           Decimal?   @db.Decimal(18, 2)
+  status           SiteStatus @default(ACTIVE)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  // Relations
+  project          Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  dprs             DPR[]
+  attendances      Attendance[]
+  issues           Issue[]
+  staffAssignments StaffAssignment[]
+
+  @@index([projectId])
+  @@index([status])
+  @@map("sites")
+}
+
+model ProjectMember {
+  id         String            @id @default(cuid())
+  projectId  String
+  userId     String
+  role       ProjectMemberRole @default(VIEWER)
+  assignedAt DateTime          @default(now())
+
+  // Relations
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+// ============================================================================
+// STAFF MODELS
+// ============================================================================
+
+model StaffProfile {
+  id               String             @id @default(cuid())
+  tenantId         String
+  userId           String?            // nullable - staff may not have a login
+  name             String
+  photo            String?
+  cnicEncrypted    String?
+  designation      String?
+  organisation     String?
+  organisationType OrganisationType?
+  qualification    String?
+  phone            String?
+  email            String?
+  employmentStart  DateTime?
+  employmentEnd    DateTime?
+  status           StaffProfileStatus @default(ACTIVE)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  // Relations
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignments StaffAssignment[]
+  activities  Activity[]        @relation("ActivityResponsible")
+
+  @@index([tenantId])
+  @@index([userId])
+  @@index([organisationType])
+  @@map("staff_profiles")
+}
+
+model StaffAssignment {
+  id                 String             @id @default(cuid())
+  staffId            String
+  projectId          String
+  siteId             String?
+  duties             String?            @db.Text
+  responsibilityType ResponsibilityType @default(RESPONSIBLE)
+  fromDate           DateTime?
+  toDate             DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  // Relations
+  staff   StaffProfile @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  project Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  site    Site?        @relation(fields: [siteId], references: [id], onDelete: SetNull)
+
+  @@index([staffId])
+  @@index([projectId])
+  @@index([siteId])
+  @@map("staff_assignments")
+}
+
+// ============================================================================
+// BOQ & WBS MODELS
+// ============================================================================
+
+model BOQVersion {
+  id          String           @id @default(cuid())
+  projectId   String
+  fileUrl     String?
+  fileName    String?
+  version     Int              @default(1)
+  status      BOQVersionStatus @default(DRAFT)
+  mappingJson Json?
+  uploadedBy  String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  // Relations
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploader User?     @relation("BOQUploader", fields: [uploadedBy], references: [id], onDelete: SetNull)
+  items    BOQItem[]
+
+  @@unique([projectId, version])
+  @@index([projectId])
+  @@map("boq_versions")
+}
+
+model BOQItem {
+  id           String   @id @default(cuid())
+  boqVersionId String
+  itemNo       String
+  description  String   @db.Text
+  unit         String
+  quantity     Decimal  @db.Decimal(18, 4)
+  rate         Decimal  @db.Decimal(18, 4)
+  amount       Decimal  @db.Decimal(18, 2)
+  remarks      String?  @db.Text
+  wbsNodeId    String?
+  createdAt    DateTime @default(now())
+
+  // Relations
+  boqVersion      BOQVersion      @relation(fields: [boqVersionId], references: [id], onDelete: Cascade)
+  wbsNode         WBSNode?        @relation(fields: [wbsNodeId], references: [id], onDelete: SetNull)
+  progressEntries ProgressEntry[]
+
+  @@index([boqVersionId])
+  @@index([wbsNodeId])
+  @@map("boq_items")
+}
+
+model WBSNode {
+  id        String      @id @default(cuid())
+  projectId String
+  parentId  String?
+  code      String
+  name      String
+  type      WBSNodeType @default(ACTIVITY)
+  weight    Float       @default(0)
+  sortOrder Int         @default(0)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  // Self-relation
+  parent   WBSNode?  @relation("WBSHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children WBSNode[] @relation("WBSHierarchy")
+
+  // Relations
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  activities Activity[]
+  boqItems   BOQItem[]
+
+  @@unique([projectId, code])
+  @@index([projectId])
+  @@index([parentId])
+  @@map("wbs_nodes")
+}
+
+// ============================================================================
+// ACTIVITY & PROGRESS MODELS
+// ============================================================================
+
+model Activity {
+  id             String         @id @default(cuid())
+  wbsNodeId      String
+  plannedStart   DateTime?
+  plannedFinish  DateTime?
+  duration       Int?           // days
+  predecessorIds Json?          // array of Activity IDs
+  responsibleId  String?
+  status         ActivityStatus @default(NOT_STARTED)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  // Relations
+  wbsNode         WBSNode         @relation(fields: [wbsNodeId], references: [id], onDelete: Cascade)
+  responsible     StaffProfile?   @relation("ActivityResponsible", fields: [responsibleId], references: [id], onDelete: SetNull)
+  progressEntries ProgressEntry[]
+  photos          Photo[]
+
+  @@index([wbsNodeId])
+  @@index([responsibleId])
+  @@index([status])
+  @@map("activities")
+}
+
+model ProgressEntry {
+  id          String              @id @default(cuid())
+  activityId  String
+  boqItemId   String?
+  date        DateTime
+  qtyExecuted Decimal?            @db.Decimal(18, 4)
+  percent     Float?
+  notes       String?             @db.Text
+  enteredBy   String?
+  status      ProgressEntryStatus @default(DRAFT)
+  dprId       String?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  // Relations
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  boqItem  BOQItem? @relation(fields: [boqItemId], references: [id], onDelete: SetNull)
+  enterer  User?    @relation("ProgressEnteredBy", fields: [enteredBy], references: [id], onDelete: SetNull)
+  dpr      DPR?     @relation(fields: [dprId], references: [id], onDelete: SetNull)
+
+  @@index([activityId])
+  @@index([boqItemId])
+  @@index([dprId])
+  @@index([date])
+  @@map("progress_entries")
+}
+
+model Milestone {
+  id                 String          @id @default(cuid())
+  projectId          String
+  title              String
+  description        String?         @db.Text
+  dueDate            DateTime
+  weight             Float           @default(0)
+  status             MilestoneStatus @default(PENDING)
+  completionEvidence Json?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  // Relations
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  photos  Photo[]
+
+  @@index([projectId])
+  @@index([status])
+  @@index([dueDate])
+  @@map("milestones")
+}
+
+// ============================================================================
+// DAILY PROGRESS REPORT (DPR) MODELS
+// ============================================================================
+
+model DPR {
+  id              String    @id @default(cuid())
+  siteId          String
+  date            DateTime
+  authorId        String
+  reportNumber    Int
+  status          DPRStatus @default(DRAFT)
+  weather         String?
+  temperature     Float?
+  notes           String?   @db.Text
+  planForTomorrow String?   @db.Text
+  submittedAt     DateTime?
+  verifiedAt      DateTime?
+  approvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  site            Site            @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  author          User            @relation("DPRAuthor", fields: [authorId], references: [id])
+  manpower        DPRManpower[]
+  equipment       DPREquipment[]
+  materials       DPRMaterial[]
+  photos          Photo[]
+  issues          Issue[]
+  progressEntries ProgressEntry[]
+
+  @@unique([siteId, date])
+  @@index([siteId])
+  @@index([authorId])
+  @@index([date])
+  @@index([status])
+  @@map("dprs")
+}
+
+model DPRManpower {
+  id    String @id @default(cuid())
+  dprId String
+  trade String
+  count Int
+  hours Float?
+
+  // Relations
+  dpr DPR @relation(fields: [dprId], references: [id], onDelete: Cascade)
+
+  @@index([dprId])
+  @@map("dpr_manpower")
+}
+
+model DPREquipment {
+  id        String  @id @default(cuid())
+  dprId     String
+  equipment String
+  count     Int
+  hoursUsed Float?
+  remarks   String?
+
+  // Relations
+  dpr DPR @relation(fields: [dprId], references: [id], onDelete: Cascade)
+
+  @@index([dprId])
+  @@map("dpr_equipment")
+}
+
+model DPRMaterial {
+  id               String   @id @default(cuid())
+  dprId            String
+  material         String
+  unit             String
+  quantityReceived Decimal? @db.Decimal(18, 4)
+  quantityUsed     Decimal? @db.Decimal(18, 4)
+  remarks          String?
+
+  // Relations
+  dpr DPR @relation(fields: [dprId], references: [id], onDelete: Cascade)
+
+  @@index([dprId])
+  @@map("dpr_materials")
+}
+
+// ============================================================================
+// PHOTO MODEL
+// ============================================================================
+
+model Photo {
+  id           String   @id @default(cuid())
+  dprId        String?
+  activityId   String?
+  milestoneId  String?
+  url          String
+  thumbnailUrl String?
+  caption      String?
+  latitude     Float?
+  longitude    Float?
+  takenAt      DateTime?
+  deviceId     String?
+  uploadedBy   String?
+  aiLabels     Json?
+  geofenceValid Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  // Relations
+  dpr       DPR?       @relation(fields: [dprId], references: [id], onDelete: SetNull)
+  activity  Activity?  @relation(fields: [activityId], references: [id], onDelete: SetNull)
+  milestone Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  uploader  User?      @relation("PhotoUploader", fields: [uploadedBy], references: [id], onDelete: SetNull)
+
+  @@index([dprId])
+  @@index([activityId])
+  @@index([milestoneId])
+  @@index([uploadedBy])
+  @@map("photos")
+}
+
+// ============================================================================
+// ATTENDANCE MODEL
+// ============================================================================
+
+model Attendance {
+  id               String   @id @default(cuid())
+  userId           String
+  siteId           String
+  date             DateTime
+  checkIn          DateTime
+  checkOut         DateTime?
+  latIn            Float
+  lngIn            Float
+  latOut           Float?
+  lngOut           Float?
+  accuracyIn       Float
+  accuracyOut      Float?
+  geofenceOk       Boolean  @default(true)
+  selfieUrl        String?
+  flags            Json?    // anti-spoof flags
+  manualCorrection Boolean  @default(false)
+  correctionReason String?
+  correctedBy      String?
+  createdAt        DateTime @default(now())
+
+  // Relations
+  user      User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  site      Site  @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  corrector User? @relation("AttendanceCorrectedBy", fields: [correctedBy], references: [id], onDelete: SetNull)
+
+  @@unique([userId, siteId, date])
+  @@index([userId])
+  @@index([siteId])
+  @@index([date])
+  @@map("attendances")
+}
+
+// ============================================================================
+// VARIATION MODEL
+// ============================================================================
+
+model Variation {
+  id          String          @id @default(cuid())
+  projectId   String
+  description String          @db.Text
+  boqItems    Json?           // array of BOQ item references
+  amount      Decimal         @db.Decimal(18, 2)
+  status      VariationStatus @default(DRAFT)
+  approvedBy  String?
+  approvedAt  DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  // Relations
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  approver User?   @relation("VariationApprover", fields: [approvedBy], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([status])
+  @@map("variations")
+}
+
+// ============================================================================
+// ISSUE MODEL
+// ============================================================================
+
+model Issue {
+  id          String        @id @default(cuid())
+  projectId   String
+  siteId      String?
+  title       String
+  description String?       @db.Text
+  priority    IssuePriority @default(MEDIUM)
+  status      IssueStatus   @default(OPEN)
+  assignedTo  String?
+  dprId       String?
+  photos      Json?         // array of photo URLs
+  dueDate     DateTime?
+  createdBy   String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // Relations
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  site     Site?   @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  assignee User?   @relation("IssueAssignee", fields: [assignedTo], references: [id], onDelete: SetNull)
+  dpr      DPR?    @relation(fields: [dprId], references: [id], onDelete: SetNull)
+  creator  User    @relation("IssueCreator", fields: [createdBy], references: [id])
+
+  @@index([projectId])
+  @@index([siteId])
+  @@index([assignedTo])
+  @@index([status])
+  @@index([priority])
+  @@map("issues")
+}
+
+// ============================================================================
+// NOTIFICATION MODEL
+// ============================================================================
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  tenantId  String
+  type      String
+  title     String
+  message   String   @db.Text
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@index([tenantId])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// ============================================================================
+// AUDIT LOG MODEL
+// ============================================================================
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  tenantId  String
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String
+  before    Json?
+  after     Json?
+  ipAddress String?
+  timestamp DateTime @default(now())
+
+  // Relations
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([actorId])
+  @@index([entity, entityId])
+  @@index([timestamp])
+  @@map("audit_logs")
+}
+
+// ============================================================================
+// AI JOB MODEL
+// ============================================================================
+
+model AIJob {
+  id          String      @id @default(cuid())
+  tenantId    String
+  type        String
+  inputRef    String?
+  model       String?
+  prompt      String?     @db.Text
+  output      Json?
+  status      AIJobStatus @default(PENDING)
+  cost        Float?
+  createdAt   DateTime    @default(now())
+  completedAt DateTime?
+
+  // Relations
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([type])
+  @@map("ai_jobs")
+}
+
+// ============================================================================
+// SUBSCRIPTION MODEL
+// ============================================================================
+
+model Subscription {
+  id                    String             @id @default(cuid())
+  tenantId              String
+  plan                  TenantPlan
+  status                SubscriptionStatus @default(TRIALING)
+  stripeCustomerId      String?            @unique
+  stripeSubscriptionId  String?            @unique
+  currentPeriodStart    DateTime?
+  currentPeriodEnd      DateTime?
+  maxProjects           Int                @default(3)
+  maxUsers              Int                @default(10)
+  maxStorageMb          Int                @default(1024)
+  aiCredits             Int                @default(100)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  // Relations
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("subscriptions")
+}
