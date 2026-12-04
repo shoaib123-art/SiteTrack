@@ -34,6 +34,8 @@ export default function SitesPage() {
   const [quickProjectName, setQuickProjectName] = React.useState("");
   const [siteName, setSiteName] = React.useState("");
   const [siteCode, setSiteCode] = React.useState("");
+  const [district, setDistrict] = React.useState("");
+  const [plannedPercent, setPlannedPercent] = React.useState("0");
   const [scopeOfWork, setScopeOfWork] = React.useState("");
   const [address, setAddress] = React.useState("");
   const [latitude, setLatitude] = React.useState("33.6844");
@@ -95,6 +97,8 @@ export default function SitesPage() {
       projectId: targetProjectId,
       name: siteName.trim(),
       code: siteCode.trim() || `SITE-${sites.length + 1}`,
+      district: district.trim() || undefined,
+      plannedPercent: parseFloat(plannedPercent) || 0,
       scopeOfWork: scopeOfWork.trim(),
       address: address.trim(),
       latitude: parseFloat(latitude) || 0,
@@ -113,6 +117,8 @@ export default function SitesPage() {
     setModalOpen(false);
     setSiteName("");
     setSiteCode("");
+    setDistrict("");
+    setPlannedPercent("0");
     setScopeOfWork("");
     setAddress("");
     setQuickProjectName("");
@@ -264,6 +270,20 @@ export default function SitesPage() {
                 placeholder="e.g. S-01 (auto if blank)"
                 value={siteCode}
                 onChange={(e) => setSiteCode(e.target.value)}
+              />
+              <Input
+                label="District / Zone"
+                placeholder="Optional district for grouping"
+                value={district}
+                onChange={(e) => setDistrict(e.target.value)}
+              />
+              <Input
+                label="Planned Progress %"
+                type="number"
+                min={0}
+                max={100}
+                value={plannedPercent}
+                onChange={(e) => setPlannedPercent(e.target.value)}
               />
             </div>
 

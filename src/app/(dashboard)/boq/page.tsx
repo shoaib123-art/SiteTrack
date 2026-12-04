@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -52,10 +53,15 @@ interface WBSNodeUI {
 
 export default function BOQPage() {
   const { toast } = useToast();
-  const { projects } = useWorkspaceStore();
+  const { projects, boqItems, setProjectBOQItems } = useWorkspaceStore();
 
   const [selectedProject, setSelectedProject] = React.useState("");
   const activeProject = selectedProject || projects[0]?.id || "";
+  const [quickItemNo, setQuickItemNo] = React.useState("");
+  const [quickDesc, setQuickDesc] = React.useState("");
+  const [quickUnit, setQuickUnit] = React.useState("m3");
+  const [quickQty, setQuickQty] = React.useState("");
+  const [quickRate, setQuickRate] = React.useState("");
   const [step, setStep] = React.useState<1 | 2 | 3 | 4 | 5>(1);
   const [fileName, setFileName] = React.useState<string>("");
   const [headers, setHeaders] = React.useState<string[]>([]);
@@ -263,13 +269,67 @@ export default function BOQPage() {
         children: sectionNodes,
       },
     ]);
+    if (activeProject) {
+      setProjectBOQItems(
+        activeProject,
+        reviewedItems.map((it) => ({
+          itemNo: it.itemNo,
+          description: it.description,
+          section: it.section,
+          unit: it.unit,
+          boqQty: it.quantity,
+          rate: it.rate,
+          amount: it.amount,
+        }))
+      );
+    }
     setExpandedNodes({ root: true, "sec-0": true, "sec-1": true, "sec-2": true });
     setStep(5);
     toast({
       type: "success",
-      title: "BOQ committed & WBS generated",
-      description: `Reconciled ${reviewedItems.length} items totaling ${formatCurrency(total)}.`,
+      title: "BOQ committed & linked to DPR",
+      description: `Reconciled ${reviewedItems.length} items (${formatCurrency(total)}) — now selectable in New DPR.`,
     });
+  };
+
+  const handleQuickAddItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeProject || !quickDesc.trim()) {
+      toast({ type: "error", title: "Select a project and enter description" });
+      return;
+    }
+    const qty = parseFloat(quickQty) || 0;
+    const rate = parseFloat(quickRate) || 0;
+    const existing = boqItems.filter((b) => b.projectId === activeProject);
+    setProjectBOQItems(activeProject, [
+      ...existing.map((b) => ({
+        itemNo: b.itemNo,
+        description: b.description,
+        section: b.section,
+        unit: b.unit,
+        boqQty: b.boqQty,
+        rate: b.rate,
+        amount: b.amount,
+      })),
+      {
+        itemNo: quickItemNo.trim() || `${existing.length + 1}.1`,
+        description: quickDesc.trim(),
+        section: "General",
+        unit: quickUnit.trim() || "LS",
+        boqQty: qty,
+        rate,
+        amount: qty * rate,
+      },
+    ]);
+    toast({
+      type: "success",
+      title: "BOQ item added",
+      description: `"${quickDesc.trim()}" is now available in the New DPR picker.`,
+    });
+    setQuickItemNo("");
+    setQuickDesc("");
+    setQuickQty("");
+    setQuickRate("");
   };
 
   const renderTree = (nodes: WBSNodeUI[], depth = 0) =>
@@ -576,19 +636,89 @@ export default function BOQPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FolderTree className="h-5 w-5 text-orange-600" />
-            Work Breakdown Structure (WBS)
+            Work Breakdown Structure &amp; Active BOQ Items
           </CardTitle>
           <CardDescription>
-            Upload and commit a BOQ above to see your Work Sections &amp; Activities here
+            Committed BOQ items below appear directly as pickable activities in New DPR
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-1">
-          {wbsTree.length === 0 ? (
+        <CardContent className="space-y-4">
+          {activeProject && (
+            <form
+              onSubmit={handleQuickAddItem}
+              className="grid gap-2 rounded-lg border border-orange-200 bg-orange-50/40 p-3 sm:grid-cols-6 items-end"
+            >
+              <Input
+                label="Item #"
+                placeholder="1.1"
+                value={quickItemNo}
+                onChange={(e) => setQuickItemNo(e.target.value)}
+              />
+              <div className="sm:col-span-2">
+                <Input
+                  label="Work Activity Description *"
+                  placeholder="e.g. PCC 1:2:4 - Street 3"
+                  value={quickDesc}
+                  onChange={(e) => setQuickDesc(e.target.value)}
+                />
+              </div>
+              <Input
+                label="Unit"
+                value={quickUnit}
+                onChange={(e) => setQuickUnit(e.target.value)}
+              />
+              <Input
+                label="BOQ Qty"
+                type="number"
+                placeholder="100"
+                value={quickQty}
+                onChange={(e) => setQuickQty(e.target.value)}
+              />
+              <div className="flex gap-2 items-end">
+                <Input
+                  label="Rate"
+                  type="number"
+                  placeholder="500"
+                  value={quickRate}
+                  onChange={(e) => setQuickRate(e.target.value)}
+                />
+                <Button type="submit" size="sm">
+                  Add
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {wbsTree.length === 0 &&
+          boqItems.filter((b) => b.projectId === activeProject).length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">
-              No BOQ committed yet. Upload your Excel/CSV file above to build your WBS.
+              No BOQ items committed yet. Upload an Excel/CSV file or quick-add an activity above.
             </p>
-          ) : (
+          ) : wbsTree.length > 0 ? (
             renderTree(wbsTree)
+          ) : (
+            <div className="space-y-1.5">
+              {boqItems
+                .filter((b) => b.projectId === activeProject)
+                .map((b) => (
+                  <div
+                    key={b.id}
+                    className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="rounded bg-orange-50 px-1.5 py-0.5 font-mono text-xs text-orange-700">
+                        {b.itemNo}
+                      </span>
+                      <span className="truncate font-medium text-slate-900">
+                        {b.description}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-xs text-slate-600">
+                      {b.boqQty} {b.unit} · {formatCurrency(b.amount)}
+                    </span>
+                  </div>
+                ))}
+            </div>
           )}
         </CardContent>
       </Card>

@@ -145,7 +145,7 @@ export function Header() {
             <WifiOff className="h-3.5 w-3.5" />
           )}
           <span className="hidden sm:inline">
-            {isOnline ? "Online" : "Offline"}
+            {isOnline ? "Synced" : "Saved on phone"}
           </span>
           {pendingCount > 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">

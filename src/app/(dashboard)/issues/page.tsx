@@ -43,6 +43,7 @@ export default function IssuesPage() {
   );
   const [description, setDescription] = React.useState("");
 
+  const [nowMs] = React.useState(() => Date.now());
   const activeProjectId = projects[0]?.id || "";
   const activeSiteId = siteId || sites[0]?.id || "";
 
@@ -112,16 +113,32 @@ export default function IssuesPage() {
                   {colIssues.map((issue) => {
                     const site = sites.find((s) => s.id === issue.siteId);
                     const proj = projects.find((p) => p.id === issue.projectId);
+                    const ageDays = Math.max(
+                      0,
+                      Math.floor(
+                        (nowMs - new Date(issue.createdAt || nowMs).getTime()) /
+                          86400000
+                      )
+                    );
                     return (
                       <Card key={issue.id} className="shadow-sm">
                         <CardContent className="space-y-2.5 p-3.5">
-                          <span
-                            className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              PRIORITY_COLORS[issue.priority]
-                            }`}
-                          >
-                            {issue.priority}
-                          </span>
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                PRIORITY_COLORS[issue.priority]
+                              }`}
+                            >
+                              {issue.priority}
+                            </span>
+                            <span
+                              className={`text-[10px] font-semibold ${
+                                ageDays > 7 ? "text-red-600" : "text-slate-500"
+                              }`}
+                            >
+                              {ageDays}d old
+                            </span>
+                          </div>
                           <p className="text-sm font-medium text-slate-900">
                             {issue.title}
                           </p>

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
+import { MobileBottomNav } from "@/components/layout/mobile-nav";
 import { useSidebarStore } from "@/components/layout/sidebar-store";
 import { isRTL } from "@/lib/i18n";
 
@@ -19,7 +20,10 @@ export default function DashboardLayout({
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Header />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 p-4 pb-24 sm:p-6 md:pb-8 lg:p-8">
+          {children}
+        </main>
+        <MobileBottomNav />
       </div>
     </div>
   );

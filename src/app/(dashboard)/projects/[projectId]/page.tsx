@@ -45,6 +45,7 @@ export default function ProjectDetailPage() {
   const [siteModalOpen, setSiteModalOpen] = React.useState(false);
   const [siteName, setSiteName] = React.useState("");
   const [siteCode, setSiteCode] = React.useState("");
+  const [siteDistrict, setSiteDistrict] = React.useState("");
   const [siteScope, setSiteScope] = React.useState("");
   const [siteAddress, setSiteAddress] = React.useState("");
   const [siteLat, setSiteLat] = React.useState("33.6844");
@@ -81,6 +82,7 @@ export default function ProjectDetailPage() {
       projectId,
       name: siteName.trim(),
       code: finalCode,
+      district: siteDistrict.trim() || undefined,
       scopeOfWork: siteScope.trim(),
       address: siteAddress.trim(),
       latitude: parseFloat(siteLat) || 0,
@@ -114,6 +116,7 @@ export default function ProjectDetailPage() {
     setSiteModalOpen(false);
     setSiteName("");
     setSiteCode("");
+    setSiteDistrict("");
     setSiteScope("");
     setSiteAddress("");
     setContactPerson("");
@@ -349,7 +352,7 @@ export default function ProjectDetailPage() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAddSite} className="space-y-4 p-6">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               <Input
                 label="Site Name *"
                 placeholder="e.g. Site A - Main Block"
@@ -362,6 +365,12 @@ export default function ProjectDetailPage() {
                 placeholder="e.g. S-01 (auto if blank)"
                 value={siteCode}
                 onChange={(e) => setSiteCode(e.target.value)}
+              />
+              <Input
+                label="District / Area"
+                placeholder="Optional"
+                value={siteDistrict}
+                onChange={(e) => setSiteDistrict(e.target.value)}
               />
             </div>
 
