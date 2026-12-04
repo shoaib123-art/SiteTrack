@@ -69,6 +69,21 @@ export const EQUIPMENT_TYPES = [
   "Bar Bending Machine", "Bar Cutting Machine", "Batching Plant",
 ];
 
+export const DEFAULT_SITE_TRADES = [
+  "Mason",
+  "Labourer",
+  "Steel Fixer",
+  "Carpenter",
+  "Supervisor",
+];
+
+export const DEFAULT_SITE_EQUIPMENT = [
+  "Concrete Mixer",
+  "Vibrator",
+  "Compactor",
+  "Generator",
+];
+
 export const WORK_SECTIONS = [
   "Earthwork", "Concrete", "Masonry", "Plastering", "Flooring",
   "Roofing", "Steel Structure", "Reinforcement", "Formwork",

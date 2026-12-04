@@ -31,6 +31,8 @@ export interface WorkspaceSite {
   geofenceRadius: number;
   contactPerson: string;
   plannedPercent?: number;
+  trades?: string[];
+  equipmentList?: string[];
   status: string;
 }
 
@@ -239,6 +241,7 @@ interface WorkspaceState {
     project: Omit<WorkspaceProject, "id" | "physicalProgress">
   ) => WorkspaceProject;
   addSite: (site: Omit<WorkspaceSite, "id">) => WorkspaceSite;
+  updateSite: (id: string, patch: Partial<WorkspaceSite>) => void;
   deleteSite: (id: string) => void;
   setProjectBOQItems: (
     projectId: string,
@@ -329,6 +332,11 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }));
         return created;
       },
+
+      updateSite: (id, patch) =>
+        set((state) => ({
+          sites: state.sites.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+        })),
 
       deleteSite: (id) =>
         set((state) => ({

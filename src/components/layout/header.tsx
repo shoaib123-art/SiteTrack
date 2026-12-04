@@ -12,7 +12,8 @@ import {
   User,
   Wifi,
   WifiOff,
-  Languages,
+  Moon,
+  Sun,
   RefreshCw,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
@@ -42,7 +43,7 @@ function subscribeOnlineStatus(callback: () => void) {
 export function Header() {
   const router = useRouter();
   const { data: session } = useSession();
-  const { setMobileOpen, locale, setLocale } = useSidebarStore();
+  const { setMobileOpen, highContrast, toggleHighContrast } = useSidebarStore();
   const { toast } = useToast();
   const { sites, dprs } = useWorkspaceStore();
 
@@ -157,12 +158,18 @@ export function Header() {
 
         <button
           type="button"
-          onClick={() => setLocale(locale === "en" ? "ur" : "en")}
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-orange-50"
-          title="Switch language (English / Urdu RTL)"
+          onClick={toggleHighContrast}
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-orange-50"
+          title="Toggle Dark / High-Contrast sunlight mode"
         >
-          <Languages className="h-3.5 w-3.5 text-orange-600" />
-          <span>{locale === "en" ? "EN" : "اردو"}</span>
+          {highContrast ? (
+            <Sun className="h-3.5 w-3.5 text-orange-500" />
+          ) : (
+            <Moon className="h-3.5 w-3.5 text-orange-600" />
+          )}
+          <span className="hidden sm:inline">
+            {highContrast ? "Daylight" : "Dark"}
+          </span>
         </button>
 
         <DropdownMenu>

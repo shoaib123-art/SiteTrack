@@ -5,18 +5,25 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { MobileBottomNav } from "@/components/layout/mobile-nav";
 import { useSidebarStore } from "@/components/layout/sidebar-store";
-import { isRTL } from "@/lib/i18n";
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { locale } = useSidebarStore();
-  const dir = isRTL(locale) ? "rtl" : "ltr";
+  const { highContrast } = useSidebarStore();
+
+  React.useEffect(() => {
+    const root = document.documentElement;
+    if (highContrast) {
+      root.classList.add("dark-hc");
+    } else {
+      root.classList.remove("dark-hc");
+    }
+  }, [highContrast]);
 
   return (
-    <div dir={dir} className="flex min-h-screen bg-slate-50">
+    <div dir="ltr" className="flex min-h-screen bg-slate-50">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Header />

@@ -15,8 +15,11 @@ import {
   AlertTriangle,
   Package,
   Printer,
+  Wrench,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -29,10 +32,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useWorkspaceStore } from "@/lib/workspace-store";
+import { DEFAULT_SITE_EQUIPMENT, DEFAULT_SITE_TRADES, TRADES, EQUIPMENT_TYPES } from "@/lib/constants";
+import { useToast } from "@/components/ui/toast";
 
 export default function SiteDetailPage() {
   const params = useParams<{ projectId: string; siteId: string }>();
-  const { sites, dprs, photos, issues, attendances } = useWorkspaceStore();
+  const { toast } = useToast();
+  const { sites, dprs, photos, issues, attendances, updateSite } =
+    useWorkspaceStore();
+  const [newTrade, setNewTrade] = React.useState("");
+  const [newEquip, setNewEquip] = React.useState("");
 
   const site = sites.find((s) => s.id === params.siteId);
   const siteDprs = dprs
@@ -170,6 +179,7 @@ export default function SiteDetailPage() {
             Attendance ({siteAttendances.length})
           </TabsTrigger>
           <TabsTrigger value="map">Geofence Map</TabsTrigger>
+          <TabsTrigger value="settings">Trades &amp; Equipment</TabsTrigger>
         </TabsList>
 
         <TabsContent value="timeline" className="space-y-3">
@@ -370,6 +380,144 @@ export default function SiteDetailPage() {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="settings" className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Users className="h-4 w-4 text-orange-600" />
+                  Site Manpower Trades
+                </CardTitle>
+                <CardDescription>
+                  Only these trades appear in DPRs for {site.name}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {Array.from(
+                    new Set([
+                      ...(site.trades || DEFAULT_SITE_TRADES),
+                      ...TRADES.slice(0, 8),
+                    ])
+                  ).map((trade) => {
+                    const current = site.trades || DEFAULT_SITE_TRADES;
+                    const active = current.includes(trade);
+                    return (
+                      <button
+                        key={trade}
+                        type="button"
+                        onClick={() => {
+                          const next = active
+                            ? current.filter((x) => x !== trade)
+                            : [...current, trade];
+                          updateSite(site.id, { trades: next });
+                        }}
+                        className={`min-h-[38px] rounded-full px-3 text-xs font-semibold ${
+                          active
+                            ? "bg-orange-600 text-white"
+                            : "border border-slate-200 bg-white text-slate-600"
+                        }`}
+                      >
+                        {trade}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Custom trade..."
+                    value={newTrade}
+                    onChange={(e) => setNewTrade(e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      const trimmed = newTrade.trim();
+                      if (!trimmed) return;
+                      const current = site.trades || DEFAULT_SITE_TRADES;
+                      if (!current.includes(trimmed)) {
+                        updateSite(site.id, { trades: [...current, trimmed] });
+                        toast({ type: "success", title: `Added trade: ${trimmed}` });
+                      }
+                      setNewTrade("");
+                    }}
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Trade
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Wrench className="h-4 w-4 text-orange-600" />
+                  Site Equipment List
+                </CardTitle>
+                <CardDescription>
+                  Only equipment deployed on {site.name} appears in DPRs
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {Array.from(
+                    new Set([
+                      ...(site.equipmentList || DEFAULT_SITE_EQUIPMENT),
+                      ...EQUIPMENT_TYPES.slice(0, 8),
+                    ])
+                  ).map((eq) => {
+                    const current = site.equipmentList || DEFAULT_SITE_EQUIPMENT;
+                    const active = current.includes(eq);
+                    return (
+                      <button
+                        key={eq}
+                        type="button"
+                        onClick={() => {
+                          const next = active
+                            ? current.filter((x) => x !== eq)
+                            : [...current, eq];
+                          updateSite(site.id, { equipmentList: next });
+                        }}
+                        className={`min-h-[38px] rounded-full px-3 text-xs font-semibold ${
+                          active
+                            ? "bg-orange-600 text-white"
+                            : "border border-slate-200 bg-white text-slate-600"
+                        }`}
+                      >
+                        {eq}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Custom equipment..."
+                    value={newEquip}
+                    onChange={(e) => setNewEquip(e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      const trimmed = newEquip.trim();
+                      if (!trimmed) return;
+                      const current = site.equipmentList || DEFAULT_SITE_EQUIPMENT;
+                      if (!current.includes(trimmed)) {
+                        updateSite(site.id, { equipmentList: [...current, trimmed] });
+                        toast({ type: "success", title: `Added equipment: ${trimmed}` });
+                      }
+                      setNewEquip("");
+                    }}
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Equip
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
       </Tabs>
     </div>

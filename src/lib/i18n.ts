@@ -1,4 +1,4 @@
-export type Locale = "en" | "ur";
+export type Locale = "en";
 
 export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
   en: {
@@ -25,32 +25,8 @@ export const TRANSLATIONS: Record<Locale, Record<string, string>> = {
     offlineMode: "Saved on phone",
     onlineSynced: "Synced",
   },
-  ur: {
-    today: "آج",
-    newDpr: "نئی رپورٹ",
-    photos: "تصاویر",
-    issues: "مسائل",
-    manage: "انتظام",
-    dashboard: "آج",
-    projects: "منصوبے",
-    sites: "سائٹس",
-    boq: "بی او کیو",
-    dprs: "تمام رپورٹس",
-    attendance: "حاضری",
-    staff: "عملہ",
-    milestones: "اہم مراحل",
-    reports: "رپورٹس",
-    settings: "ترتیبات",
-    newProject: "نیا منصوبہ",
-    uploadBoq: "بی او کیو اپ لوڈ",
-    createDpr: "نئی رپورٹ",
-    checkIn: "چیک ان",
-    checkOut: "چیک آؤٹ",
-    offlineMode: "فون پر محفوظ",
-    onlineSynced: "آن لائن",
-  },
 };
 
-export function isRTL(locale: Locale): boolean {
-  return locale === "ur";
+export function isRTL(): boolean {
+  return false;
 }

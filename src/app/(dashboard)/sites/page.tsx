@@ -20,6 +20,12 @@ import {
 } from "@/components/ui/dialog";
 import { useWorkspaceStore } from "@/lib/workspace-store";
 import { useToast } from "@/components/ui/toast";
+import {
+  DEFAULT_SITE_TRADES,
+  DEFAULT_SITE_EQUIPMENT,
+  TRADES,
+  EQUIPMENT_TYPES,
+} from "@/lib/constants";
 
 export default function SitesPage() {
   const { toast } = useToast();
@@ -41,6 +47,10 @@ export default function SitesPage() {
   const [latitude, setLatitude] = React.useState("33.6844");
   const [longitude, setLongitude] = React.useState("73.0479");
   const [geofenceRadius, setGeofenceRadius] = React.useState("100");
+  const [siteTrades, setSiteTrades] = React.useState<string[]>(DEFAULT_SITE_TRADES);
+  const [siteEquipment, setSiteEquipment] = React.useState<string[]>(
+    DEFAULT_SITE_EQUIPMENT
+  );
 
   const todayStr = new Date().toISOString().split("T")[0];
 
@@ -104,6 +114,8 @@ export default function SitesPage() {
       latitude: parseFloat(latitude) || 0,
       longitude: parseFloat(longitude) || 0,
       geofenceRadius: parseFloat(geofenceRadius) || 100,
+      trades: siteTrades,
+      equipmentList: siteEquipment,
       contactPerson: "",
       status: "ACTIVE",
     });
@@ -338,6 +350,69 @@ export default function SitesPage() {
                   value={geofenceRadius}
                   onChange={(e) => setGeofenceRadius(e.target.value)}
                 />
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-lg border border-slate-200 p-3">
+              <div>
+                <p className="text-xs font-semibold text-slate-800">
+                  Trades Used on This Site (only these appear in DPR)
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {TRADES.slice(0, 10).map((t) => {
+                    const active = siteTrades.includes(t);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() =>
+                          setSiteTrades((prev) =>
+                            prev.includes(t)
+                              ? prev.filter((x) => x !== t)
+                              : [...prev, t]
+                          )
+                        }
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                          active
+                            ? "bg-orange-600 text-white"
+                            : "border border-slate-200 bg-white text-slate-600"
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-slate-800">
+                  Equipment on This Site (only these appear in DPR)
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {EQUIPMENT_TYPES.slice(0, 10).map((eq) => {
+                    const active = siteEquipment.includes(eq);
+                    return (
+                      <button
+                        key={eq}
+                        type="button"
+                        onClick={() =>
+                          setSiteEquipment((prev) =>
+                            prev.includes(eq)
+                              ? prev.filter((x) => x !== eq)
+                              : [...prev, eq]
+                          )
+                        }
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                          active
+                            ? "bg-orange-600 text-white"
+                            : "border border-slate-200 bg-white text-slate-600"
+                        }`}
+                      >
+                        {eq}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
