@@ -91,6 +91,7 @@ export default function DashboardPage() {
     issues,
     activityLogs,
     lastSelectedSiteId,
+    dprDraft,
   } = useWorkspaceStore();
 
   const [nowMs, setNowMs] = React.useState(() => Date.now());
@@ -344,6 +345,41 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      {/* In-Progress Site Visit Banner when engineer has unsent photos/data saved on phone */}
+      {dprDraft &&
+        (Number((dprDraft as Record<string, unknown>).photosCount || 0) > 0 ||
+          Object.values(
+            ((dprDraft as Record<string, unknown>).selectedBoqQty as Record<string, number>) || {}
+          ).some((q) => q > 0) ||
+          Boolean((dprDraft as Record<string, unknown>).notes)) && (
+          <Link
+            href="/dprs/new"
+            className="st-animate-in flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm hover:bg-orange-100/70"
+          >
+            <div className="flex items-center gap-2.5">
+              <Clock className="h-5 w-5 shrink-0 text-orange-600" />
+              <div>
+                <p className="font-bold text-orange-950">
+                  In-progress DPR visit saved on phone
+                </p>
+                <p className="text-xs text-orange-800">
+                  {Number((dprDraft as Record<string, unknown>).photosCount || 0)} photo(s) ·{" "}
+                  {
+                    Object.values(
+                      ((dprDraft as Record<string, unknown>).selectedBoqQty as Record<
+                        string,
+                        number
+                      >) || {}
+                    ).filter((q) => q > 0).length
+                  }{" "}
+                  BOQ item(s) waiting for Submit DPR
+                </p>
+              </div>
+            </div>
+            <Badge variant="default">Resume Visit →</Badge>
+          </Link>
+        )}
 
       {/* Empty State with Blueprint Illustration + 1 Big Button when no projects/sites exist */}
       {sites.length === 0 ? (

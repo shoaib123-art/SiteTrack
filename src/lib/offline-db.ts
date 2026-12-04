@@ -34,10 +34,17 @@ export interface OfflineProgressRecord {
   createdAt: string;
 }
 
+export interface ActiveDraftRecord {
+  key: string;
+  data: Record<string, unknown>;
+  updatedAt: string;
+}
+
 class SiteTrackOfflineDB extends Dexie {
   dprs!: Table<OfflineDPRRecord, number>;
   attendances!: Table<OfflineAttendanceRecord, number>;
   progressEntries!: Table<OfflineProgressRecord, number>;
+  activeDrafts!: Table<ActiveDraftRecord, string>;
 
   constructor() {
     super("sitetrack-offline");
@@ -46,10 +53,50 @@ class SiteTrackOfflineDB extends Dexie {
       attendances: "++id, clientSyncId, siteId, action, status, offlineTimestamp",
       progressEntries: "++id, clientSyncId, projectId, status, createdAt",
     });
+    this.version(2).stores({
+      dprs: "++id, clientSyncId, siteId, date, status, createdAt",
+      attendances: "++id, clientSyncId, siteId, action, status, offlineTimestamp",
+      progressEntries: "++id, clientSyncId, projectId, status, createdAt",
+      activeDrafts: "key, updatedAt",
+    });
   }
 }
 
 export const offlineDb = typeof window !== "undefined" ? new SiteTrackOfflineDB() : null;
+
+export async function saveActiveDprDraft(
+  data: Record<string, unknown>
+): Promise<void> {
+  if (!offlineDb) return;
+  try {
+    await offlineDb.activeDrafts.put({
+      key: "current",
+      data,
+      updatedAt: new Date().toISOString(),
+    });
+  } catch {
+    // Ignore storage edge errors silently
+  }
+}
+
+export async function loadActiveDprDraft(): Promise<Record<string, unknown> | null> {
+  if (!offlineDb) return null;
+  try {
+    const rec = await offlineDb.activeDrafts.get("current");
+    return rec?.data || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearActiveDprDraft(): Promise<void> {
+  if (!offlineDb) return;
+  try {
+    await offlineDb.activeDrafts.delete("current");
+  } catch {
+    // Ignore
+  }
+}
 
 export async function queueOfflineDPR(
   siteId: string,

@@ -32,6 +32,7 @@ import {
   MessageSquarePlus,
   CalendarClock,
   Check,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +59,9 @@ import {
   queueOfflineDPR,
   queueOfflineAttendance,
   compressPhotoFile,
+  saveActiveDprDraft,
+  loadActiveDprDraft,
+  clearActiveDprDraft,
 } from "@/lib/offline-db";
 import { isWithinGeofence } from "@/lib/utils";
 import {
@@ -203,6 +207,8 @@ export default function NewDPRPage() {
   const [mobileStep, setMobileStep] = React.useState(0);
   const [saving, setSaving] = React.useState(false);
   const [submittedSuccess, setSubmittedSuccess] = React.useState(false);
+  const [draftReady, setDraftReady] = React.useState(false);
+  const [resumedDraft, setResumedDraft] = React.useState(false);
   const touchStartXRef = React.useRef<number | null>(null);
 
   const isOnline = React.useSyncExternalStore(
@@ -232,6 +238,7 @@ export default function NewDPRPage() {
 
   // Smart Weather default + manual override
   const [weather, setWeather] = React.useState<WeatherCondition>("Clear");
+  const [weatherManuallySet, setWeatherManuallySet] = React.useState(false);
   const [weatherAutoLabel, setWeatherAutoLabel] = React.useState("");
   const [workStopped, setWorkStopped] = React.useState(false);
   const [hoursLost, setHoursLost] = React.useState(0);
@@ -489,7 +496,7 @@ export default function NewDPRPage() {
 
   // Smart default weather from site coordinates when online (CR Section 4 #5)
   React.useEffect(() => {
-    if (!isOnline || !activeSite) return;
+    if (!draftReady || weatherManuallySet || !isOnline || !activeSite) return;
     const lat = activeSite.latitude || 33.6844;
     const lng = activeSite.longitude || 73.0479;
     let cancelled = false;
@@ -512,35 +519,184 @@ export default function NewDPRPage() {
     return () => {
       cancelled = true;
     };
-  }, [isOnline, activeSite]);
+  }, [draftReady, weatherManuallySet, isOnline, activeSite]);
 
-  // Autosave draft locally after every field edit
+  // Restore saved site visit draft & photos on mount (persists until Submit DPR)
   React.useEffect(() => {
-    if (!activeSiteId) return;
-    setDprDraft({
+    let active = true;
+    loadActiveDprDraft()
+      .then((idbDraft) => {
+        if (!active) return;
+        const raw = idbDraft || useWorkspaceStore.getState().dprDraft;
+        if (raw && typeof raw === "object") {
+          const d = raw as Record<string, unknown>;
+          const hasData =
+            Boolean(d.notes) ||
+            Boolean(d.instructions) ||
+            Boolean(d.planForTomorrow) ||
+            Boolean(d.otherExtraWork) ||
+            Boolean(d.workStopped) ||
+            (Array.isArray(d.photos) && d.photos.length > 0) ||
+            (Array.isArray(d.materials) && d.materials.length > 0) ||
+            (Array.isArray(d.hindrances) && d.hindrances.length > 0) ||
+            Object.values((d.selectedBoqQty as Record<string, number>) || {}).some(
+              (q) => q > 0
+            );
+          if (typeof d.siteId === "string" && d.siteId) setSiteId(d.siteId);
+          if (typeof d.date === "string" && d.date) setDate(d.date);
+          if (typeof d.weather === "string") {
+            setWeather(d.weather as WeatherCondition);
+            if (d.weatherManuallySet || hasData) setWeatherManuallySet(true);
+          }
+          if (typeof d.workStopped === "boolean") setWorkStopped(d.workStopped);
+          if (typeof d.hoursLost === "number") setHoursLost(d.hoursLost);
+          if (d.selectedBoqQty && typeof d.selectedBoqQty === "object") {
+            setSelectedBoqQty(d.selectedBoqQty as Record<string, number>);
+          }
+          if (typeof d.otherExtraWork === "string") setOtherExtraWork(d.otherExtraWork);
+          if (d.customManpowerBySite && typeof d.customManpowerBySite === "object") {
+            setCustomManpowerBySite(
+              d.customManpowerBySite as Record<string, Record<string, number>>
+            );
+          }
+          if (d.customEquipmentBySite && typeof d.customEquipmentBySite === "object") {
+            setCustomEquipmentBySite(
+              d.customEquipmentBySite as Record<
+                string,
+                Record<string, { working: number; idle: number; breakdown: number }>
+              >
+            );
+          }
+          if (Array.isArray(d.materials)) setMaterials(d.materials as DPRMaterialEntry[]);
+          if (Array.isArray(d.qualityChecks)) {
+            setQualityChecks(d.qualityChecks as DPRQualityEntry[]);
+          }
+          if (typeof d.instructions === "string") setInstructions(d.instructions);
+          if (Array.isArray(d.hindrances)) {
+            setHindrances(d.hindrances as DPRHindranceEntry[]);
+          }
+          if (d.safety && typeof d.safety === "object") {
+            setSafety(
+              d.safety as {
+                ppeUsed: boolean;
+                toolboxTalk: boolean;
+                incidentOccurred: boolean;
+              }
+            );
+          }
+          if (Array.isArray(d.photos)) setPhotos(d.photos as WorkspacePhoto[]);
+          if (typeof d.photoTagBoqId === "string") setPhotoTagBoqId(d.photoTagBoqId);
+          if (
+            d.photoStage === "BEFORE" ||
+            d.photoStage === "DURING" ||
+            d.photoStage === "AFTER"
+          ) {
+            setPhotoStage(d.photoStage);
+          }
+          if (typeof d.notes === "string") setNotes(d.notes);
+          if (typeof d.planForTomorrow === "string") {
+            setPlanForTomorrow(d.planForTomorrow);
+          }
+          if (typeof d.mobileStep === "number") setMobileStep(d.mobileStep);
+          if (typeof d.showQualitySection === "boolean") {
+            setShowQualitySection(d.showQualitySection);
+          }
+          if (typeof d.showInstructionsInput === "boolean") {
+            setShowInstructionsInput(d.showInstructionsInput);
+          }
+          if (typeof d.showTomorrowInput === "boolean") {
+            setShowTomorrowInput(d.showTomorrowInput);
+          }
+          if (typeof d.showOtherWork === "boolean") setShowOtherWork(d.showOtherWork);
+          if (hasData) setResumedDraft(true);
+        }
+      })
+      .finally(() => {
+        if (active) setDraftReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Build complete visit snapshot for IndexedDB + Zustand persistence
+  const buildDraftSnapshot = React.useCallback(
+    () => ({
       siteId: activeSiteId,
       date,
       weather,
+      weatherManuallySet,
       workStopped,
       hoursLost,
       selectedBoqQty,
-      manpowerCounts,
-      equipmentGrid,
+      otherExtraWork,
+      customManpowerBySite,
+      customEquipmentBySite,
+      materials,
+      qualityChecks,
+      instructions,
+      hindrances,
+      safety,
+      photos,
+      photoTagBoqId,
+      photoStage,
       notes,
+      planForTomorrow,
+      mobileStep,
+      showQualitySection,
+      showInstructionsInput,
+      showTomorrowInput,
+      showOtherWork,
       updatedAt: new Date().toISOString(),
-    });
-  }, [
-    activeSiteId,
-    date,
-    weather,
-    workStopped,
-    hoursLost,
-    selectedBoqQty,
-    manpowerCounts,
-    equipmentGrid,
-    notes,
-    setDprDraft,
-  ]);
+    }),
+    [
+      activeSiteId,
+      date,
+      weather,
+      weatherManuallySet,
+      workStopped,
+      hoursLost,
+      selectedBoqQty,
+      otherExtraWork,
+      customManpowerBySite,
+      customEquipmentBySite,
+      materials,
+      qualityChecks,
+      instructions,
+      hindrances,
+      safety,
+      photos,
+      photoTagBoqId,
+      photoStage,
+      notes,
+      planForTomorrow,
+      mobileStep,
+      showQualitySection,
+      showInstructionsInput,
+      showTomorrowInput,
+      showOtherWork,
+    ]
+  );
+
+  // Autosave full visit draft (including photos) continuously until Submit DPR
+  React.useEffect(() => {
+    if (!draftReady) return;
+    const snapshot = buildDraftSnapshot();
+    saveActiveDprDraft(snapshot);
+    try {
+      setDprDraft({
+        ...snapshot,
+        // Keep photos metadata in Zustand; keep large offline data URLs out of localStorage if huge
+        photos: snapshot.photos.map((p) => ({
+          ...p,
+          url: p.url.startsWith("data:") && p.url.length > 180000 ? "" : p.url,
+        })),
+        photosCount: snapshot.photos.length,
+      });
+    } catch {
+      // IndexedDB holds the full snapshot even if localStorage quota is tight
+    }
+  }, [draftReady, buildDraftSnapshot, setDprDraft]);
 
   const updateBoqQty = (boqId: string, nextVal: number) => {
     hapticTap();
@@ -632,7 +788,15 @@ export default function NewDPRPage() {
       const processed: WorkspacePhoto[] = await Promise.all(
         files.map(async (f, idx) => {
           const compressed = await compressPhotoFile(f);
-          let uploadedUrl = "";
+          // Always generate a guaranteed offline-safe compressed data URL first
+          const localDataUrl = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ""));
+            reader.onerror = () => resolve("");
+            reader.readAsDataURL(compressed);
+          });
+
+          let finalUrl = localDataUrl;
           if (navigator.onLine) {
             try {
               const fd = new FormData();
@@ -641,19 +805,18 @@ export default function NewDPRPage() {
               const res = await fetch("/api/upload", { method: "POST", body: fd });
               if (res.ok) {
                 const json = await res.json();
-                uploadedUrl = json.data?.url || "";
+                // Only replace the working local preview if Supabase returned a real public URL
+                if (
+                  json.data?.storage === "supabase" &&
+                  typeof json.data?.url === "string" &&
+                  json.data.url.startsWith("https://")
+                ) {
+                  finalUrl = json.data.url;
+                }
               }
             } catch {
-              // Offline fallback to data URL
+              // Keep localDataUrl fallback
             }
-          }
-          if (!uploadedUrl) {
-            uploadedUrl = await new Promise<string>((resolve) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(String(reader.result || ""));
-              reader.onerror = () => resolve("");
-              reader.readAsDataURL(compressed);
-            });
           }
 
           return {
@@ -666,7 +829,7 @@ export default function NewDPRPage() {
               : "General Site Work",
             stage: photoStage,
             name: f.name,
-            url: uploadedUrl,
+            url: finalUrl,
             sizeKb: Math.round(compressed.size / 1024),
             gps: gpsText,
             takenAt: new Date().toLocaleTimeString([], {
@@ -700,9 +863,69 @@ export default function NewDPRPage() {
     { working: 0, idle: 0, breakdown: 0 }
   );
 
+  const handleClearVisitDraft = async () => {
+    hapticTap();
+    await clearActiveDprDraft();
+    setDprDraft(null);
+    setSelectedBoqQty({});
+    setOtherExtraWork("");
+    setCustomManpowerBySite({});
+    setCustomEquipmentBySite({});
+    setMaterials([]);
+    setQualityChecks([]);
+    setInstructions("");
+    setHindrances([]);
+    setSafety({ ppeUsed: true, toolboxTalk: true, incidentOccurred: false });
+    setPhotos([]);
+    setNotes("");
+    setPlanForTomorrow("");
+    setWorkStopped(false);
+    setHoursLost(0);
+    setWeatherManuallySet(false);
+    setShowQualitySection(false);
+    setShowInstructionsInput(false);
+    setShowTomorrowInput(false);
+    setShowOtherWork(false);
+    setMobileStep(0);
+    setResumedDraft(false);
+    toast({ type: "info", title: "Cleared in-progress visit form" });
+  };
+
   const performSave = async (submit: boolean) => {
     if (!activeSiteId) {
       toast({ type: "error", title: "Please add or select a Site first" });
+      return;
+    }
+
+    // Clicking "Draft" saves the ongoing visit locally without submitting or wiping form data
+    if (!submit) {
+      setSaving(true);
+      try {
+        const snapshot = buildDraftSnapshot();
+        await saveActiveDprDraft(snapshot);
+        try {
+          setDprDraft({
+            ...snapshot,
+            photos: snapshot.photos.map((p) => ({
+              ...p,
+              url: p.url.startsWith("data:") && p.url.length > 180000 ? "" : p.url,
+            })),
+            photosCount: snapshot.photos.length,
+          });
+        } catch {
+          // IndexedDB already holds full draft
+        }
+        hapticSuccess();
+        toast({
+          type: "success",
+          title: "Visit saved on phone",
+          description:
+            "All photos & progress stay stored here until you click Submit DPR.",
+        });
+        router.push("/dashboard");
+      } finally {
+        setSaving(false);
+      }
       return;
     }
 
@@ -788,23 +1011,21 @@ export default function NewDPRPage() {
         }).catch(() => undefined);
       }
 
+      await clearActiveDprDraft();
+      setDprDraft(null);
       hapticSuccess();
       toast({
         type: "success",
-        title: submit ? `DPR #${created.reportNumber} submitted` : "Draft saved on phone",
+        title: `DPR #${created.reportNumber} submitted`,
         description: onlineNow
           ? "Synced & updated BOQ progress."
           : "Saved on phone — will sync automatically.",
       });
 
-      if (submit) {
-        setSubmittedSuccess(true);
-        setTimeout(() => {
-          router.push("/dashboard");
-        }, 900);
-      } else {
+      setSubmittedSuccess(true);
+      setTimeout(() => {
         router.push("/dashboard");
-      }
+      }, 900);
     } finally {
       setSaving(false);
     }
@@ -922,6 +1143,7 @@ export default function NewDPRPage() {
                   onClick={() => {
                     hapticTap();
                     setWeather(w.value);
+                    setWeatherManuallySet(true);
                     setWeatherAutoLabel("");
                   }}
                   className={`flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-xl border p-1.5 text-[11px] font-semibold transition-all ${
@@ -1673,7 +1895,11 @@ export default function NewDPRPage() {
             <h1 className="truncate text-lg font-bold text-slate-900 sm:text-2xl">
               New DPR · {date}
             </h1>
-            <p className="text-xs text-slate-500">90s Target · One-handed · BOQ-linked</p>
+            <p className="text-xs text-slate-500">
+              {resumedDraft
+                ? "Resumed saved visit · Stored until Submit DPR"
+                : "90s Target · Autosaved · Stored until Submit DPR"}
+            </p>
           </div>
         </div>
 
@@ -1707,6 +1933,10 @@ export default function NewDPRPage() {
               >
                 <Sparkles className="h-4 w-4 text-orange-600" />
                 Copy all from yesterday
+              </DropdownMenuItem>
+              <DropdownMenuItem destructive onClick={handleClearVisitDraft}>
+                <Trash2 className="h-4 w-4" />
+                Discard &amp; start fresh
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
