@@ -26,6 +26,8 @@ export interface VoiceTextareaProps
   onChange: (value: string) => void;
 }
 
+const emptySubscribe = () => () => {};
+
 export function VoiceTextarea({
   label,
   value,
@@ -38,6 +40,11 @@ export function VoiceTextarea({
   const inputId = id || generatedId;
   const [listening, setListening] = React.useState(false);
   const recognitionRef = React.useRef<SpeechRecognitionLike | null>(null);
+  const mounted = React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   const toggleVoice = () => {
     if (listening && recognitionRef.current) {
@@ -71,7 +78,7 @@ export function VoiceTextarea({
   };
 
   const hasSpeechSupport =
-    typeof window !== "undefined" &&
+    mounted &&
     Boolean(
       (window as unknown as Record<string, unknown>).SpeechRecognition ||
         (window as unknown as Record<string, unknown>).webkitSpeechRecognition

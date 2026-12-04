@@ -85,6 +85,15 @@ const HINDRANCE_CATEGORIES: DPRHindranceEntry["category"][] = [
   "Other",
 ];
 
+const subscribeOnline = (cb: () => void) => {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+};
+
 const MOBILE_STEPS = [
   "1. Site & Weather",
   "2. BOQ Work",
@@ -155,6 +164,11 @@ export default function NewDPRPage() {
 
   const [mobileStep, setMobileStep] = React.useState(0);
   const [saving, setSaving] = React.useState(false);
+  const isOnline = React.useSyncExternalStore(
+    subscribeOnline,
+    () => navigator.onLine,
+    () => true
+  );
 
   // Combined Site selection (remembers last site)
   const [siteId, setSiteId] = React.useState("");
@@ -1211,9 +1225,7 @@ export default function NewDPRPage() {
           </div>
         </div>
         <Badge variant="outline">
-          {typeof navigator !== "undefined" && !navigator.onLine
-            ? "Offline (Saved on phone)"
-            : "Online Sync"}
+          {!isOnline ? "Offline (Saved on phone)" : "Online Sync"}
         </Badge>
       </div>
 
