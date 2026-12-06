@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
+import { extractText } from "unpdf";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getApiUser, SessionUser } from "@/lib/auth-helpers";
 import { logAudit } from "@/lib/audit";
 import { MAX_FILE_SIZE } from "@/lib/constants";
+import { parseBoqTextToRows } from "@/lib/boq-pdf-parser";
 
 type RouteParams = { params: Promise<{ projectId: string }> };
 
@@ -106,52 +108,69 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
       fileName = file.name;
       const ext = fileName.split(".").pop()?.toLowerCase();
-      if (!["xlsx", "xls", "csv"].includes(ext || "")) {
+      if (!["xlsx", "xls", "csv", "pdf"].includes(ext || "")) {
         return NextResponse.json(
-          { error: "Unsupported file format. Please upload .xlsx, .xls, or .csv" },
+          { error: "Unsupported file format. Please upload .pdf, .xlsx, .xls, or .csv" },
           { status: 400 }
         );
       }
 
       const buffer = Buffer.from(await file.arrayBuffer());
-      const workbook = XLSX.read(buffer, { type: "buffer" });
-      const firstSheetName = workbook.SheetNames[0];
-      const worksheet = workbook.Sheets[firstSheetName];
-      const matrix = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
-        header: 1,
-        defval: "",
-      });
-
-      // Auto-detect header row (first row with >= 3 non-empty cells containing typical BOQ keywords or text)
-      let headerRowIdx = 0;
-      for (let i = 0; i < Math.min(20, matrix.length); i++) {
-        const row = matrix[i] || [];
-        const nonEmpty = row.filter((c) => String(c || "").trim() !== "");
-        const joined = nonEmpty.map((c) => String(c).toLowerCase()).join(" ");
-        if (
-          nonEmpty.length >= 3 &&
-          (joined.includes("description") ||
-            joined.includes("qty") ||
-            joined.includes("quantity") ||
-            joined.includes("rate") ||
-            joined.includes("unit") ||
-            joined.includes("item"))
-        ) {
-          headerRowIdx = i;
-          break;
+      if (ext === "pdf") {
+        const { text } = await extractText(new Uint8Array(buffer), { mergePages: false });
+        const pages = Array.isArray(text) ? text : [String(text || "")];
+        const parsedPdf = parseBoqTextToRows(pages);
+        if (parsedPdf.isScannedOrEmpty) {
+          return NextResponse.json(
+            {
+              error:
+                "This PDF appears to be a scanned image without selectable text. Upload an Excel/CSV or text-based PDF.",
+            },
+            { status: 422 }
+          );
         }
-      }
-
-      headers = (matrix[headerRowIdx] || []).map((c, idx) =>
-        String(c || "").trim() || `Column_${idx + 1}`
-      );
-      rawRows = matrix.slice(headerRowIdx + 1).map((row) => {
-        const obj: Record<string, unknown> = {};
-        headers.forEach((h, idx) => {
-          obj[h] = row[idx] ?? "";
+        headers = parsedPdf.columns;
+        rawRows = parsedPdf.rows as unknown as Record<string, unknown>[];
+      } else {
+        const workbook = XLSX.read(buffer, { type: "buffer" });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        const matrix = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+          header: 1,
+          defval: "",
         });
-        return obj;
-      });
+
+        // Auto-detect header row (first row with >= 3 non-empty cells containing typical BOQ keywords or text)
+        let headerRowIdx = 0;
+        for (let i = 0; i < Math.min(20, matrix.length); i++) {
+          const row = matrix[i] || [];
+          const nonEmpty = row.filter((c) => String(c || "").trim() !== "");
+          const joined = nonEmpty.map((c) => String(c).toLowerCase()).join(" ");
+          if (
+            nonEmpty.length >= 3 &&
+            (joined.includes("description") ||
+              joined.includes("qty") ||
+              joined.includes("quantity") ||
+              joined.includes("rate") ||
+              joined.includes("unit") ||
+              joined.includes("item"))
+          ) {
+            headerRowIdx = i;
+            break;
+          }
+        }
+
+        headers = (matrix[headerRowIdx] || []).map((c, idx) =>
+          String(c || "").trim() || `Column_${idx + 1}`
+        );
+        rawRows = matrix.slice(headerRowIdx + 1).map((row) => {
+          const obj: Record<string, unknown> = {};
+          headers.forEach((h, idx) => {
+            obj[h] = row[idx] ?? "";
+          });
+          return obj;
+        });
+      }
     } else {
       // Allow JSON payload for programmatic/sample uploads
       const body = await req.json();

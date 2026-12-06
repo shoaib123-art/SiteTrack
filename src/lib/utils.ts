@@ -75,3 +75,12 @@ export function getInitials(name: string): string {
     .toUpperCase()
     .slice(0, 2);
 }
+
+export function isRenderableImageUrl(url?: string): boolean {
+  return Boolean(
+    url &&
+      (url.startsWith("data:") ||
+        url.startsWith("http") ||
+        url.startsWith("/api/upload/file"))
+  );
+}

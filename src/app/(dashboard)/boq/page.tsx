@@ -78,14 +78,75 @@ export default function BOQPage() {
   const [wbsTree, setWbsTree] = React.useState<WBSNodeUI[]>([]);
   const [expandedNodes, setExpandedNodes] = React.useState<Record<string, boolean>>({});
   const [selectedNodeId, setSelectedNodeId] = React.useState<string>("");
+  const [parsingFile, setParsingFile] = React.useState(false);
 
   const onDrop = React.useCallback(
     async (acceptedFiles: File[]) => {
       const file = acceptedFiles[0];
       if (!file) return;
       setFileName(file.name);
+      setParsingFile(true);
 
       try {
+        const isPdf =
+          file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+
+        if (isPdf) {
+          const fd = new FormData();
+          fd.append("file", file);
+          const res = await fetch("/api/boq/parse-pdf", { method: "POST", body: fd });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            toast({
+              type: "error",
+              title: "Could not parse BOQ PDF",
+              description:
+                json.error ||
+                (res.status === 401
+                  ? "Please sign in with your email first."
+                  : "Failed to read PDF file."),
+            });
+            return;
+          }
+
+          const cols: string[] = json.data?.headers || [
+            "Item No",
+            "Description",
+            "Unit",
+            "Qty",
+            "Rate",
+            "Amount",
+          ];
+          const rows: Record<string, unknown>[] = json.data?.rows || [];
+          if (rows.length === 0) {
+            toast({
+              type: "warning",
+              title: "No BOQ table rows detected in PDF",
+              description:
+                "Your PDF text was read, but no standard quantity/unit rows matched. Export as Excel/CSV or use the quick-add item form below.",
+            });
+            return;
+          }
+
+          setHeaders(cols);
+          setRawRows(rows);
+          setMapping({
+            itemNo: "Item No",
+            description: "Description",
+            unit: "Unit",
+            quantity: "Qty",
+            rate: "Rate",
+            amount: "Amount",
+          });
+          setStep(2);
+          toast({
+            type: "success",
+            title: "BOQ PDF parsed",
+            description: `Extracted ${rows.length} line item(s) from ${file.name}.`,
+          });
+          return;
+        }
+
         const buf = await file.arrayBuffer();
         const wb = XLSX.read(buf, { type: "array" });
         const ws = wb.Sheets[wb.SheetNames[0]];
@@ -141,8 +202,10 @@ export default function BOQPage() {
         toast({
           type: "error",
           title: "Parse error",
-          description: "Unable to read spreadsheet. Please check file format.",
+          description: "Unable to read file. Please upload a valid PDF, Excel, or CSV BOQ.",
         });
+      } finally {
+        setParsingFile(false);
       }
     },
     [toast]
@@ -151,6 +214,7 @@ export default function BOQPage() {
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     accept: {
+      "application/pdf": [".pdf"],
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
       "application/vnd.ms-excel": [".xls"],
       "text/csv": [".csv"],
@@ -397,7 +461,7 @@ export default function BOQPage() {
             BOQ Upload &amp; WBS Builder
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Upload your Excel/CSV Bill of Quantities and generate a Work Breakdown Structure
+            Upload your PDF, Excel, or CSV Bill of Quantities and generate a Work Breakdown Structure
           </p>
         </div>
         <div className="w-full sm:w-72">
@@ -463,10 +527,12 @@ export default function BOQPage() {
                 <input {...getInputProps()} />
                 <Upload className="h-10 w-10 text-orange-600" />
                 <p className="mt-3 text-sm font-semibold text-slate-900">
-                  Drag &amp; drop your Excel (.xlsx, .xls) or CSV BOQ here
+                  {parsingFile
+                    ? "Extracting BOQ table from PDF..."
+                    : "Drag & drop your BOQ PDF (.pdf), Excel (.xlsx, .xls), or CSV here"}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Max file size 25 MB · Header row &amp; columns auto-detected
+                  Max file size 25 MB · Supports PDF tables, Excel spreadsheets &amp; CSV
                 </p>
               </div>
               <div className="flex justify-end">

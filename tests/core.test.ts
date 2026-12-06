@@ -15,6 +15,7 @@ import {
   dprSchema,
   attendanceSchema,
 } from "../src/lib/validations";
+import { parseBoqTextToRows } from "../src/lib/boq-pdf-parser";
 
 test("Geofence validation checks distance accurately", () => {
   const centerLat = 34.0151;
@@ -119,4 +120,26 @@ test("All tenant-scoped API routes reference tenantId isolation", () => {
       `Route ${routeFile} must enforce tenantId scoping`
     );
   }
+});
+
+test("BOQ PDF text parser extracts tabular and single-space BOQ rows", () => {
+  const samplePdfPages = [
+    [
+      "BILL OF QUANTITIES - GOVT. PRIMARY SCHOOL",
+      "Item No Description Unit Qty Rate Amount",
+      "1.1 Excavation in ordinary soil m3 1,250 850 1,062,500",
+      "2.1 PCC 1:4:8 lean concrete m3 200 14,000 2,800,000",
+      "3.1 First-class brick masonry cum 400 18000 7200000",
+      "Page 1 of 1",
+    ].join("\n"),
+  ];
+
+  const parsed = parseBoqTextToRows(samplePdfPages);
+  assert.equal(parsed.isScannedOrEmpty, false);
+  assert.equal(parsed.rows.length, 3);
+  assert.equal(parsed.rows[0]["Item No"], "1.1");
+  assert.equal(parsed.rows[0].Unit, "m3");
+  assert.equal(parsed.rows[0].Qty, 1250);
+  assert.equal(parsed.rows[1].Amount, 2800000);
+  assert.equal(parsed.rows[2].Unit, "m3");
 });

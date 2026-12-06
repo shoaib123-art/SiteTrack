@@ -63,6 +63,7 @@ import {
   loadActiveDprDraft,
   clearActiveDprDraft,
 } from "@/lib/offline-db";
+import { flushWorkspaceSync } from "@/lib/cloud-sync";
 import { isWithinGeofence } from "@/lib/utils";
 import {
   DEFAULT_SITE_EQUIPMENT,
@@ -197,6 +198,7 @@ export default function NewDPRPage() {
     dprs,
     attendances,
     lastSelectedSiteId,
+    cloudSyncedAt,
     setLastSelectedSiteId,
     setDprDraft,
     addDPR,
@@ -209,6 +211,7 @@ export default function NewDPRPage() {
   const [submittedSuccess, setSubmittedSuccess] = React.useState(false);
   const [draftReady, setDraftReady] = React.useState(false);
   const [resumedDraft, setResumedDraft] = React.useState(false);
+  const lastRestoredAtRef = React.useRef("");
   const touchStartXRef = React.useRef<number | null>(null);
 
   const isOnline = React.useSyncExternalStore(
@@ -521,14 +524,23 @@ export default function NewDPRPage() {
     };
   }, [draftReady, weatherManuallySet, isOnline, activeSite]);
 
-  // Restore saved site visit draft & photos on mount (persists until Submit DPR)
+  // Restore newest saved visit draft (comparing IndexedDB vs Cloud-hydrated Zustand draft)
   React.useEffect(() => {
     let active = true;
     loadActiveDprDraft()
       .then((idbDraft) => {
         if (!active) return;
-        const raw = idbDraft || useWorkspaceStore.getState().dprDraft;
-        if (raw && typeof raw === "object") {
+        const cloudDraft = useWorkspaceStore.getState().dprDraft;
+        const idbTs = String(idbDraft?.updatedAt || "");
+        const cloudTs = String((cloudDraft as Record<string, unknown> | null)?.updatedAt || "");
+        const raw =
+          cloudDraft && (!idbDraft || cloudTs > idbTs)
+            ? cloudDraft
+            : idbDraft || cloudDraft;
+
+        const targetTs = String((raw as Record<string, unknown> | null)?.updatedAt || "");
+        if (raw && typeof raw === "object" && targetTs !== lastRestoredAtRef.current) {
+          lastRestoredAtRef.current = targetTs;
           const d = raw as Record<string, unknown>;
           const hasData =
             Boolean(d.notes) ||
@@ -617,7 +629,7 @@ export default function NewDPRPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [cloudSyncedAt]);
 
   // Build complete visit snapshot for IndexedDB + Zustand persistence
   const buildDraftSnapshot = React.useCallback(
@@ -805,11 +817,12 @@ export default function NewDPRPage() {
               const res = await fetch("/api/upload", { method: "POST", body: fd });
               if (res.ok) {
                 const json = await res.json();
-                // Only replace the working local preview if Supabase returned a real public URL
+                // Only replace local preview if Supabase stored it and returned a working URL or proxy
                 if (
                   json.data?.storage === "supabase" &&
                   typeof json.data?.url === "string" &&
-                  json.data.url.startsWith("https://")
+                  (json.data.url.startsWith("https://") ||
+                    json.data.url.startsWith("/api/upload/file"))
                 ) {
                   finalUrl = json.data.url;
                 }
@@ -843,9 +856,12 @@ export default function NewDPRPage() {
 
       hapticSuccess();
       setPhotos((prev) => [...prev, ...processed]);
+      setTimeout(() => {
+        void flushWorkspaceSync();
+      }, 200);
       toast({
         type: "success",
-        title: "Saved on phone — tagged to activity",
+        title: "Saved to visit & backed up",
         description: `${processed.length} photo(s) tagged (${photoStage}).`,
       });
     },
@@ -888,6 +904,7 @@ export default function NewDPRPage() {
     setShowOtherWork(false);
     setMobileStep(0);
     setResumedDraft(false);
+    await flushWorkspaceSync();
     toast({ type: "info", title: "Cleared in-progress visit form" });
   };
 
@@ -916,9 +933,10 @@ export default function NewDPRPage() {
           // IndexedDB already holds full draft
         }
         hapticSuccess();
+        await flushWorkspaceSync();
         toast({
           type: "success",
-          title: "Visit saved on phone",
+          title: "Visit saved & synced to your account",
           description:
             "All photos & progress stay stored here until you click Submit DPR.",
         });
@@ -1013,6 +1031,7 @@ export default function NewDPRPage() {
 
       await clearActiveDprDraft();
       setDprDraft(null);
+      await flushWorkspaceSync();
       hapticSuccess();
       toast({
         type: "success",

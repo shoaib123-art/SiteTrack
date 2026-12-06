@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useSidebarStore } from "./sidebar-store";
 import { getPendingSyncCount, syncAllPending } from "@/lib/offline-db";
+import { flushWorkspaceSync } from "@/lib/cloud-sync";
 import { ROLE_LABELS } from "@/lib/constants";
 import { useToast } from "@/components/ui/toast";
 import { useWorkspaceStore } from "@/lib/workspace-store";
@@ -79,12 +80,16 @@ export function Header() {
     setSyncing(true);
     try {
       const result = await syncAllPending();
+      await flushWorkspaceSync();
       const remaining = await getPendingSyncCount();
       setPendingCount(remaining);
       toast({
         type: "success",
         title: "Sync completed",
-        description: `Synced ${result.synced} item(s).`,
+        description:
+          result.synced > 0
+            ? `Synced ${result.synced} item(s) and backed up workspace.`
+            : "Workspace & photos synced to your account.",
       });
     } finally {
       setSyncing(false);
@@ -238,7 +243,10 @@ export function Header() {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               destructive
-              onClick={() => signOut({ callbackUrl: "/auth/login" })}
+              onClick={async () => {
+                await flushWorkspaceSync();
+                signOut({ callbackUrl: "/auth/login" });
+              }}
             >
               <LogOut className="h-4 w-4" />
               Sign Out

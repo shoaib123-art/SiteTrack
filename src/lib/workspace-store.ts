@@ -221,6 +221,10 @@ export interface WorkspaceActivityLog {
 }
 
 interface WorkspaceState {
+  ownerTenantId: string;
+  ownerEmail: string;
+  localUpdatedAt: string;
+  cloudSyncedAt: string;
   projects: WorkspaceProject[];
   sites: WorkspaceSite[];
   boqItems: WorkspaceBOQItem[];
@@ -234,6 +238,14 @@ interface WorkspaceState {
   lastSelectedSiteId: string;
   dprDraft: Record<string, unknown> | null;
 
+  hydrateFromCloud: (payload: {
+    tenantId: string;
+    email: string;
+    workspace: Record<string, unknown>;
+    updatedAt?: string;
+  }) => void;
+  clearWorkspaceForSwitch: (tenantId: string, email: string) => void;
+  markCloudSynced: (updatedAt: string, tenantId?: string, email?: string) => void;
   setLastSelectedSiteId: (siteId: string) => void;
   setDprDraft: (draft: Record<string, unknown> | null) => void;
 
@@ -267,7 +279,26 @@ function nowTimeStr() {
 
 export const useWorkspaceStore = create<WorkspaceState>()(
   persist(
-    (set, get) => ({
+    (rawSet, get) => {
+      const touch = () => ({ localUpdatedAt: new Date().toISOString() });
+      const set: typeof rawSet = (partial, replace) => {
+        if (typeof partial === "function") {
+          return rawSet((state) => {
+            const next = (partial as (s: WorkspaceState) => Partial<WorkspaceState>)(state);
+            const skipTouch = "cloudSyncedAt" in next && !("projects" in next);
+            return skipTouch ? next : { ...touch(), ...next };
+          }, replace as never);
+        }
+        const obj = partial as Partial<WorkspaceState>;
+        const skipTouch = "cloudSyncedAt" in obj && !("projects" in obj);
+        return rawSet((skipTouch ? obj : { ...touch(), ...obj }) as never, replace as never);
+      };
+
+      return {
+      ownerTenantId: "",
+      ownerEmail: "",
+      localUpdatedAt: "",
+      cloudSyncedAt: "",
       projects: [],
       sites: [],
       boqItems: [],
@@ -281,8 +312,82 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       lastSelectedSiteId: "",
       dprDraft: null,
 
-      setLastSelectedSiteId: (siteId) => set({ lastSelectedSiteId: siteId }),
-      setDprDraft: (draft) => set({ dprDraft: draft }),
+      hydrateFromCloud: ({ tenantId, email, workspace, updatedAt }) =>
+        set({
+          ownerTenantId: tenantId,
+          ownerEmail: email,
+          cloudSyncedAt: updatedAt || new Date().toISOString(),
+          localUpdatedAt: updatedAt || new Date().toISOString(),
+          projects: Array.isArray(workspace.projects)
+            ? (workspace.projects as WorkspaceProject[])
+            : [],
+          sites: Array.isArray(workspace.sites)
+            ? (workspace.sites as WorkspaceSite[])
+            : [],
+          boqItems: Array.isArray(workspace.boqItems)
+            ? (workspace.boqItems as WorkspaceBOQItem[])
+            : [],
+          staff: Array.isArray(workspace.staff)
+            ? (workspace.staff as WorkspaceStaff[])
+            : [],
+          dprs: Array.isArray(workspace.dprs)
+            ? (workspace.dprs as WorkspaceDPR[])
+            : [],
+          photos: Array.isArray(workspace.photos)
+            ? (workspace.photos as WorkspacePhoto[])
+            : [],
+          attendances: Array.isArray(workspace.attendances)
+            ? (workspace.attendances as WorkspaceAttendance[])
+            : [],
+          milestones: Array.isArray(workspace.milestones)
+            ? (workspace.milestones as WorkspaceMilestone[])
+            : [],
+          issues: Array.isArray(workspace.issues)
+            ? (workspace.issues as WorkspaceIssue[])
+            : [],
+          activityLogs: Array.isArray(workspace.activityLogs)
+            ? (workspace.activityLogs as WorkspaceActivityLog[])
+            : [],
+          lastSelectedSiteId:
+            typeof workspace.lastSelectedSiteId === "string"
+              ? workspace.lastSelectedSiteId
+              : "",
+          dprDraft:
+            workspace.dprDraft && typeof workspace.dprDraft === "object"
+              ? (workspace.dprDraft as Record<string, unknown>)
+              : null,
+        }),
+
+      clearWorkspaceForSwitch: (tenantId, email) =>
+        set({
+          ownerTenantId: tenantId,
+          ownerEmail: email,
+          localUpdatedAt: "",
+          cloudSyncedAt: "",
+          projects: [],
+          sites: [],
+          boqItems: [],
+          staff: [],
+          dprs: [],
+          photos: [],
+          attendances: [],
+          milestones: [],
+          issues: [],
+          activityLogs: [],
+          lastSelectedSiteId: "",
+          dprDraft: null,
+        }),
+
+      markCloudSynced: (updatedAt, tenantId, email) =>
+        set((state) => ({
+          cloudSyncedAt: updatedAt,
+          ownerTenantId: tenantId ?? state.ownerTenantId,
+          ownerEmail: email ?? state.ownerEmail,
+        })),
+
+      setLastSelectedSiteId: (siteId) =>
+        set({ lastSelectedSiteId: siteId, ...touch() }),
+      setDprDraft: (draft) => set({ dprDraft: draft, ...touch() }),
 
       addProject: (input) => {
         const created: WorkspaceProject = {
@@ -664,13 +769,15 @@ export const useWorkspaceStore = create<WorkspaceState>()(
               }
             : null;
           return {
+            ...touch(),
             issues: state.issues.map((i) => (i.id === id ? { ...i, status } : i)),
             activityLogs: log
               ? [log, ...state.activityLogs].slice(0, 40)
               : state.activityLogs,
           };
         }),
-    }),
+      };
+    },
     {
       name: "sitetrack-workspace-v2",
     }

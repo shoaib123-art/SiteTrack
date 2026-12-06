@@ -34,6 +34,7 @@ import {
 import { useWorkspaceStore } from "@/lib/workspace-store";
 import { DEFAULT_SITE_EQUIPMENT, DEFAULT_SITE_TRADES, TRADES, EQUIPMENT_TYPES } from "@/lib/constants";
 import { useToast } from "@/components/ui/toast";
+import { isRenderableImageUrl } from "@/lib/utils";
 
 export default function SiteDetailPage() {
   const params = useParams<{ projectId: string; siteId: string }>();
@@ -292,7 +293,7 @@ export default function SiteDetailPage() {
               sitePhotos.map((ph) => (
                 <Card key={ph.id} className="overflow-hidden">
                   <div className="flex h-44 items-center justify-center bg-slate-100">
-                    {ph.url && (ph.url.startsWith("data:") || ph.url.startsWith("http")) ? (
+                    {isRenderableImageUrl(ph.url) ? (
                       <img
                         src={ph.url}
                         alt={ph.name}

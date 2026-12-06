@@ -44,6 +44,7 @@ import {
 import { useWorkspaceStore } from "@/lib/workspace-store";
 import type { ChartFeedFilter } from "@/components/dashboard/progress-charts";
 import { hapticTap } from "@/lib/ui-feedback";
+import { isRenderableImageUrl } from "@/lib/utils";
 
 const LazyProgressCharts = dynamic(
   () => import("@/components/dashboard/progress-charts").then((m) => m.ProgressCharts),
@@ -937,7 +938,7 @@ export default function DashboardPage() {
                             className="w-28 shrink-0 overflow-hidden rounded-lg border border-slate-200"
                           >
                             <div className="flex h-16 items-center justify-center bg-slate-100">
-                              {ph.url ? (
+                              {isRenderableImageUrl(ph.url) ? (
                                 <img
                                   src={ph.url}
                                   alt={ph.name}

@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useWorkspaceStore, type WorkspacePhoto } from "@/lib/workspace-store";
 import { loadActiveDprDraft } from "@/lib/offline-db";
+import { isRenderableImageUrl } from "@/lib/utils";
 
 export default function PhotosPage() {
   const router = useRouter();
@@ -112,9 +113,7 @@ export default function PhotosPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredDraft.map((photo) => {
               const site = sites.find((s) => s.id === photo.siteId);
-              const validSrc =
-                typeof photo.url === "string" &&
-                (photo.url.startsWith("data:") || photo.url.startsWith("http"));
+              const validSrc = isRenderableImageUrl(photo.url);
               return (
                 <Card key={photo.id} className="overflow-hidden border-orange-200">
                   <div className="relative flex h-44 items-center justify-center bg-slate-100">
@@ -172,9 +171,7 @@ export default function PhotosPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((photo) => {
             const site = sites.find((s) => s.id === photo.siteId);
-            const validSrc =
-              typeof photo.url === "string" &&
-              (photo.url.startsWith("data:") || photo.url.startsWith("http"));
+            const validSrc = isRenderableImageUrl(photo.url);
             return (
               <Card key={photo.id} className="overflow-hidden">
                 <div className="relative flex h-48 items-center justify-center bg-slate-100">

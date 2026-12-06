@@ -68,10 +68,12 @@ export async function POST(req: NextRequest) {
       }
 
       const publicUrl = `${supabaseUrl}/storage/v1/object/public/${bucket}/${objectPath}`;
+      const proxyUrl = `/api/upload/file?path=${encodeURIComponent(objectPath)}`;
       return NextResponse.json(
         {
           data: {
-            url: publicUrl,
+            url: proxyUrl,
+            publicUrl,
             path: objectPath,
             storage: "supabase",
             size: file.size,
