@@ -114,3 +114,8 @@ html.dark-hc textarea {
   color: #f8fafc !important;
   border-color: #475569 !important;
 }
+
+html.dark-hc .hover\:bg-orange-50:hover,
+html.dark-hc .hover\:bg-orange-50\/60:hover {
+  background-color: #334155 !important;
+}

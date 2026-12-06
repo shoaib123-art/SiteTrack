@@ -1892,27 +1892,24 @@ export default function NewDPRPage() {
             </Button>
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-bold text-slate-900 sm:text-2xl">
+            <h1 className="truncate text-base font-bold text-slate-900 sm:text-2xl">
               New DPR · {date}
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-[11px] text-slate-500 sm:text-xs">
               {resumedDraft
-                ? "Resumed saved visit · Stored until Submit DPR"
-                : "90s Target · Autosaved · Stored until Submit DPR"}
+                ? "Resumed saved visit · Stored until Submit"
+                : "90s Target · Stored until Submit DPR"}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
-              isOnline
-                ? "bg-emerald-100 text-emerald-800"
-                : "bg-emerald-100 text-emerald-800"
-            }`}
-          >
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 sm:text-xs">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-            {isOnline ? "Saved on phone · Synced" : "Saved on phone"}
+            <span className="sm:hidden">{isOnline ? "Saved · Synced" : "Saved"}</span>
+            <span className="hidden sm:inline">
+              {isOnline ? "Saved on phone · Synced" : "Saved on phone"}
+            </span>
           </span>
 
           <DropdownMenu>
@@ -1957,9 +1954,9 @@ export default function NewDPRPage() {
               : `${Object.values(selectedBoqQty).filter((q) => q > 0).length} BOQ item(s) · ${photos.length} photo(s)`}
           </span>
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-orange-100">
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-orange-100">
           <div
-            className="h-full rounded-full bg-orange-600 transition-all duration-200"
+            className="h-full rounded-full bg-[#EA580C]"
             style={{
               width: isMobile
                 ? `${((mobileStep + 1) / MOBILE_STEPS.length) * 100}%`
