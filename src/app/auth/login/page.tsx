@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useForm } from "react-hook-form";
-import { HardHat, AlertCircle, Lock, Mail } from "lucide-react";
+import { HardHat, AlertCircle, Lock, Mail, ArrowRight } from "lucide-react";
 import { loginSchema, type LoginInput } from "@/lib/validations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,20 +59,23 @@ export default function LoginPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col items-center text-center text-white">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 shadow-lg shadow-orange-500/30">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EA580C] shadow-lg shadow-orange-600/30">
           <HardHat className="h-8 w-8 text-white" />
         </div>
-        <h1 className="mt-4 text-2xl font-bold tracking-tight">SiteTrack</h1>
-        <p className="mt-1 text-sm text-orange-200">
-          Construction Monitoring &amp; Supervision Platform
+        <span className="mt-4 inline-flex items-center rounded-full bg-orange-600/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-orange-400">
+          SiteTrack Field Portal
+        </span>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight">Sign in to SiteTrack</h1>
+        <p className="mt-1 text-sm text-slate-400">
+          Built for site engineers &amp; project controls · Offline-ready
         </p>
       </div>
 
-      <Card className="border-slate-200/80 shadow-2xl">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-xl">Sign in to your account</CardTitle>
+      <Card className="border-slate-200/90 shadow-2xl">
+        <CardHeader className="space-y-1 pb-4">
+          <CardTitle className="text-xl text-slate-900">Welcome back</CardTitle>
           <CardDescription>
-            Enter your credentials to access your project workspace
+            Enter your email and password to open Today&apos;s Progress
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -108,8 +111,9 @@ export default function LoginPage() {
               <Lock className="pointer-events-none absolute right-3 top-9 h-4 w-4 text-gray-400" />
             </div>
 
-            <Button type="submit" className="w-full" size="lg" loading={loading}>
-              Sign In
+            <Button type="submit" className="min-h-[48px] w-full text-base" size="lg" loading={loading}>
+              <span>Continue to Today</span>
+              <ArrowRight className="h-4 w-4" />
             </Button>
           </form>
 

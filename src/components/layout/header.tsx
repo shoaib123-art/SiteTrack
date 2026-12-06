@@ -123,8 +123,8 @@ export function Header() {
                 router.push(`/projects?search=${encodeURIComponent(searchQuery.trim())}`);
               }
             }}
-            placeholder="Search your projects, sites, or staff..."
-            className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+            placeholder="Search sites, projects, or BOQ..."
+            className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
           />
         </div>
       </div>
@@ -133,7 +133,7 @@ export function Header() {
         <button
           type="button"
           onClick={handleManualSync}
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
             isOnline
               ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
               : "bg-amber-50 text-amber-800 hover:bg-amber-100"

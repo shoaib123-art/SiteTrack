@@ -1250,28 +1250,28 @@ export default function NewDPRPage() {
             return (
               <div
                 key={item.id}
-                className={`rounded-2xl border p-3.5 transition-colors ${
+                className={`rounded-2xl border p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors ${
                   todayQty > 0
-                    ? "border-orange-500 bg-orange-50/50"
+                    ? "border-[#EA580C] bg-orange-50/50"
                     : "border-slate-200 bg-white"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="rounded bg-orange-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-orange-800">
+                      <span className="rounded-md bg-orange-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-orange-800">
                         {item.itemNo}
                       </span>
                       <span className="text-xs text-slate-500">{item.section}</span>
                     </div>
-                    <p className="mt-1 font-semibold text-slate-900">{item.description}</p>
-                    <p className="mt-0.5 text-xs text-slate-600">
+                    <p className="mt-1 font-bold text-slate-900">{item.description}</p>
+                    <p className="mt-0.5 text-xs text-slate-600 tabular-nums">
                       yesterday {yestQty} {item.unit}, total{" "}
-                      <strong className="text-orange-700">{derivedPct}%</strong> ({newCum}/
+                      <strong className="text-[#EA580C]">{derivedPct}%</strong> ({newCum}/
                       {item.boqQty} {item.unit})
                     </p>
                   </div>
-                  <Badge variant={derivedPct >= 100 ? "success" : "default"}>
+                  <Badge variant={derivedPct >= 100 ? "success" : "default"} className="tabular-nums">
                     {derivedPct}%
                   </Badge>
                 </div>

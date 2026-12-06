@@ -91,6 +91,7 @@ export default function DashboardPage() {
     issues,
     activityLogs,
     lastSelectedSiteId,
+    setLastSelectedSiteId,
     dprDraft,
   } = useWorkspaceStore();
 
@@ -300,10 +301,23 @@ export default function DashboardPage() {
           : "amber";
 
   const heroStyles = {
-    green: "border-emerald-600 bg-emerald-600 text-white",
-    amber: "border-amber-500 bg-amber-500 text-slate-950",
-    red: "border-red-600 bg-red-600 text-white",
+    green: "border-[#16A34A] bg-[#16A34A] text-white",
+    amber: "border-[#F59E0B] bg-[#F59E0B] text-slate-950",
+    red: "border-[#DC2626] bg-[#DC2626] text-white",
   }[heroTone];
+
+  const portfolioAvgPct =
+    siteSummaries.length > 0
+      ? Math.round(
+          (siteSummaries.reduce((s, r) => s + r.actualPct, 0) / siteSummaries.length) * 10
+        ) / 10
+      : 0;
+  const openIssuesTotal = issues.filter(
+    (i) => i.status === "OPEN" || i.status === "IN_PROGRESS"
+  ).length;
+  const oldestOpenDays = issues
+    .filter((i) => i.status === "OPEN" || i.status === "IN_PROGRESS")
+    .reduce((m, i) => Math.max(m, daysBetween(i.createdAt, nowMs)), 0);
 
   const heroPct = heroSummary?.actualPct || 0;
   const heroCircumference = 2 * Math.PI * 26;
@@ -400,14 +414,41 @@ export default function DashboardPage() {
         />
       ) : (
         <>
-          {/* BIG COLOURED STATUS HEADER (Readable at arm's length, CR Section 7 & 9) */}
+          {/* Top Site Selector Bar (Remembers last selected site, matches Figma Mobile/Web Header) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <div className="flex flex-1 items-center gap-2 min-w-[200px]">
+              <MapPin className="h-4 w-4 shrink-0 text-[#EA580C]" />
+              <select
+                value={activeMiniSiteId}
+                onChange={(e) => {
+                  hapticTap();
+                  setMiniSiteId(e.target.value);
+                  setLastSelectedSiteId(e.target.value);
+                }}
+                aria-label="Active site"
+                className="w-full max-w-xs bg-transparent text-sm font-bold text-slate-900 focus:outline-none"
+              >
+                {sites.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                    {s.district ? ` · ${s.district}` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <span className="text-xs font-semibold text-slate-500 tabular-nums">
+              {todayStr}
+            </span>
+          </div>
+
+          {/* BIG COLOURED STATUS HEADER (Readable at arm's length, Figma Mobile 2 + CR Section 7) */}
           <div
             className={`st-animate-in rounded-2xl border p-4 shadow-md sm:p-5 ${heroStyles}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 {/* Animated Progress Ring */}
-                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/95">
+                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/95 shadow-sm">
                   <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
                     <circle
                       cx="32"
@@ -436,41 +477,107 @@ export default function DashboardPage() {
                       className="transition-all duration-300"
                     />
                   </svg>
-                  <span className="absolute text-sm font-extrabold text-slate-900">
+                  <span className="absolute text-sm font-extrabold text-slate-900 tabular-nums">
                     {heroPct}%
                   </span>
                 </div>
 
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider opacity-90">
+                  <p className="text-[11px] font-bold uppercase tracking-wider opacity-90">
                     {heroSummary?.site.name}
                   </p>
                   <h2 className="text-xl font-extrabold sm:text-2xl">
                     {heroSummary?.todayDpr
                       ? heroSummary.todayDpr.workStopped
-                        ? "Work Stopped Today"
-                        : "Report Submitted"
-                      : "Report Pending Today"}
+                        ? "■ Work Stopped Today"
+                        : "Report Submitted ✓"
+                      : "○ No Report Yet"}
                   </h2>
-                  <p className="text-xs font-medium opacity-90">
+                  <p className="text-xs font-medium opacity-95 tabular-nums">
                     Actual {heroSummary?.actualPct || 0}% vs Planned{" "}
-                    {heroSummary?.plannedPct || 0}% · {todayDprs.length}/{sites.length} site(s) reported
+                    {heroSummary?.plannedPct || 0}% · {heroSummary?.todayDpr?.manpowerTotal ?? 0} workers · {heroSummary?.todayDpr?.weather || "Clear"}
                   </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 tabular-nums">
+                      {(heroSummary?.variance || 0) >= 0
+                        ? `● +${heroSummary?.variance || 0}% On Track`
+                        : `▲ ${Math.abs(heroSummary?.variance || 0)}% Behind Plan`}
+                    </span>
+                    <span className="inline-flex items-center rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-slate-900 tabular-nums">
+                      {todayDprs.length} / {sites.length} Sites Today
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
+                {!heroSummary?.todayDpr && (
+                  <Link href="/dprs/new">
+                    <Button className="min-h-[48px] bg-white text-[#EA580C] hover:bg-orange-50 shadow-sm">
+                      <Plus className="h-4 w-4" />
+                      Start DPR
+                    </Button>
+                  </Link>
+                )}
                 <div className="flex items-center gap-2 rounded-xl bg-white/20 px-3 py-2 backdrop-blur-xs">
                   <WeatherGlyph weather={heroSummary?.todayDpr?.weather} />
                   <div className="text-left text-xs font-bold">
                     <p>{heroSummary?.todayDpr?.weather || "Clear"}</p>
-                    <p className="opacity-85">
+                    <p className="opacity-85 tabular-nums">
                       {heroSummary?.todayDpr?.manpowerTotal ?? 0} crew
                     </p>
                   </div>
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* 4-Card Figma Portfolio KPI Strip */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-xs font-semibold text-slate-500">Sites Reporting Today</p>
+                <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums sm:text-3xl">
+                  {todayDprs.length} / {sites.length}
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-emerald-700 tabular-nums">
+                  {sites.length > 0 ? Math.round((todayDprs.length / sites.length) * 100) : 0}% compliance
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-xs font-semibold text-slate-500">Overall Progress</p>
+                <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums sm:text-3xl">
+                  {portfolioAvgPct}%
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-[#EA580C]">
+                  BOQ-weighted average
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-xs font-semibold text-slate-500">Needs Attention</p>
+                <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums sm:text-3xl">
+                  {redList.length} {redList.length === 1 ? "Site" : "Sites"}
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-red-700">
+                  {redList.length > 0 ? "Missed DPR / behind / stopped" : "All sites green"}
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-xs font-semibold text-slate-500">Open Issues</p>
+                <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums sm:text-3xl">
+                  {openIssuesTotal} Open
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-amber-700 tabular-nums">
+                  {openIssuesTotal > 0 ? `Oldest open ${oldestOpenDays}d` : "Zero open issues"}
+                </p>
+              </CardContent>
+            </Card>
           </div>
 
           {/* Needs Attention (Red List) visible immediately above fold + AI Digest */}
@@ -937,15 +1044,19 @@ export default function DashboardPage() {
                               </TableCell>
                               <TableCell>
                                 <span
-                                  className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                                     row.health === "GREEN"
                                       ? "bg-emerald-100 text-emerald-800"
                                       : row.health === "RED"
                                         ? "bg-red-100 text-red-800"
-                                        : "bg-amber-100 text-amber-800"
+                                        : "bg-amber-100 text-amber-900"
                                   }`}
                                 >
-                                  {row.health}
+                                  {row.health === "GREEN"
+                                    ? "● On Track"
+                                    : row.health === "RED"
+                                      ? "■ Critical"
+                                      : "▲ Behind"}
                                 </span>
                               </TableCell>
                             </TableRow>

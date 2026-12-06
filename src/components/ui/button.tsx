@@ -6,25 +6,25 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
         default:
-          "bg-orange-600 text-white shadow hover:bg-orange-700 active:bg-orange-800",
+          "bg-[#ea580c] text-white shadow-sm shadow-orange-600/20 hover:bg-[#c2410c] active:bg-[#9a3412]",
         destructive:
-          "bg-red-600 text-white shadow-sm hover:bg-red-700 active:bg-red-800",
+          "bg-[#dc2626] text-white shadow-sm hover:bg-red-700 active:bg-red-800",
         outline:
-          "border border-gray-300 bg-white shadow-sm hover:bg-orange-50/50 active:bg-orange-100/50 text-gray-700",
+          "border border-slate-200 bg-white shadow-xs hover:border-orange-300 hover:bg-orange-50/60 active:bg-orange-100/60 text-slate-800",
         secondary:
-          "bg-orange-100 text-orange-900 shadow-sm hover:bg-orange-200 active:bg-orange-300",
-        ghost: "hover:bg-orange-50 text-gray-700 active:bg-orange-100",
-        link: "text-orange-600 underline-offset-4 hover:underline",
+          "bg-orange-100 text-orange-900 shadow-xs hover:bg-orange-200 active:bg-orange-300",
+        ghost: "hover:bg-orange-50 text-slate-700 active:bg-orange-100",
+        link: "text-[#ea580c] underline-offset-4 hover:underline",
       },
       size: {
         default: "h-10 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-12 rounded-md px-8 text-base",
+        sm: "h-9 rounded-xl px-3.5 text-xs",
+        lg: "h-12 rounded-xl px-6 text-base",
         icon: "h-10 w-10",
       },
     },

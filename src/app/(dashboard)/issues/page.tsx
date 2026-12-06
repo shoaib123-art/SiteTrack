@@ -132,11 +132,13 @@ export default function IssuesPage() {
                               {issue.priority}
                             </span>
                             <span
-                              className={`text-[10px] font-semibold ${
-                                ageDays > 7 ? "text-red-600" : "text-slate-500"
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                                ageDays > 7
+                                  ? "bg-red-100 text-red-800"
+                                  : "bg-slate-100 text-slate-600"
                               }`}
                             >
-                              {ageDays}d old
+                              {ageDays > 7 ? `⚠ Open ${ageDays}d` : `Open ${ageDays}d`}
                             </span>
                           </div>
                           <p className="text-sm font-medium text-slate-900">

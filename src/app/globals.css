@@ -2,13 +2,29 @@
 
 :root {
   --background: #f8fafc;
-  --foreground: #0f172a;
+  --foreground: #1f2937;
+  --st-primary: #ea580c;
+  --st-primary-dark: #c2410c;
+  --st-ink: #1f2937;
+  --st-muted: #6b7280;
+  --st-surface: #ffffff;
+  --st-bg: #f8fafc;
+  --st-border: #e2e8f0;
+  --st-on-track: #16a34a;
+  --st-behind: #f59e0b;
+  --st-critical: #dc2626;
+  --st-info: #2563eb;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Smooth step & card motion under 300ms, honoring reduced-motion */
@@ -38,31 +54,36 @@ body {
   }
 }
 
-/* High-contrast Dark Mode for sunlight readability */
+/* High-contrast Dark Mode (matches Figma Dark #0F172A / #1E293B tokens) */
 html.dark-hc {
   color-scheme: dark;
-  --background: #090d16;
+  --background: #0f172a;
   --foreground: #f8fafc;
+  --st-surface: #1e293b;
+  --st-bg: #0f172a;
+  --st-border: #334155;
 }
 
 html.dark-hc body,
 html.dark-hc .bg-slate-50 {
-  background-color: #090d16 !important;
+  background-color: #0f172a !important;
   color: #f8fafc !important;
 }
 
 html.dark-hc .bg-white,
 html.dark-hc .bg-white\/95 {
-  background-color: #111827 !important;
+  background-color: #1e293b !important;
   color: #f8fafc !important;
 }
 
 html.dark-hc .bg-slate-100,
+html.dark-hc .bg-slate-100\/70,
 html.dark-hc .bg-gray-50\/50 {
   background-color: #1e293b !important;
 }
 
 html.dark-hc .border-slate-200,
+html.dark-hc .border-slate-200\/90,
 html.dark-hc .border-gray-200,
 html.dark-hc .border-gray-300,
 html.dark-hc .border-slate-300 {

@@ -345,8 +345,8 @@ export function ProgressCharts({
                 <XAxis type="number" domain={[0, 100]} unit="%" fontSize={10} />
                 <YAxis type="category" dataKey="section" width={88} fontSize={10} />
                 <Tooltip />
-                <Bar dataKey="actual" name="Actual %" fill="#ea580c" radius={[0, 4, 4, 0]} />
-                <Bar dataKey="planned" name="Planned %" fill="#94a3b8" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="actual" name="Actual %" fill="#ea580c" radius={[0, 6, 6, 0]} />
+                <Bar dataKey="planned" name="Planned %" fill="#2563eb" radius={[0, 6, 6, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -369,7 +369,7 @@ export function ProgressCharts({
                 type="monotone"
                 dataKey="planned"
                 name="Planned %"
-                stroke="#64748b"
+                stroke="#2563eb"
                 strokeWidth={2}
                 strokeDasharray="4 4"
               />

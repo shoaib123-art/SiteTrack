@@ -44,7 +44,7 @@ export function MobileBottomNav() {
               <Link
                 key={tab.href}
                 href={tab.href}
-                className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl bg-orange-600 px-2 py-1.5 text-[11px] font-semibold text-white shadow-sm active:bg-orange-700"
+                className="-mt-1 flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl bg-[#EA580C] px-2 py-1.5 text-[11px] font-bold text-white shadow-md shadow-orange-600/25 transition-transform active:scale-95 hover:bg-[#C2410C]"
               >
                 <Icon className="h-5 w-5" />
                 <span>{t[tab.key]}</span>
@@ -57,9 +57,9 @@ export function MobileBottomNav() {
               key={tab.href}
               href={tab.href}
               className={cn(
-                "flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] font-medium transition-colors",
+                "flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-colors",
                 isActive
-                  ? "bg-orange-50 text-orange-700 font-semibold"
+                  ? "bg-orange-50 text-[#EA580C]"
                   : "text-slate-600 hover:bg-slate-100"
               )}
             >
