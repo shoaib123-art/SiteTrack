@@ -29,6 +29,7 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { formatCurrency } from "@/lib/utils";
 import { useWorkspaceStore } from "@/lib/workspace-store";
+import { flushWorkspaceSync } from "@/lib/cloud-sync";
 
 interface ParsedItem {
   itemNo: string;
@@ -349,6 +350,7 @@ export default function BOQPage() {
     }
     setExpandedNodes({ root: true, "sec-0": true, "sec-1": true, "sec-2": true });
     setStep(5);
+    void flushWorkspaceSync();
     toast({
       type: "success",
       title: "BOQ committed & linked to DPR",
@@ -385,6 +387,7 @@ export default function BOQPage() {
         amount: qty * rate,
       },
     ]);
+    void flushWorkspaceSync();
     toast({
       type: "success",
       title: "BOQ item added",

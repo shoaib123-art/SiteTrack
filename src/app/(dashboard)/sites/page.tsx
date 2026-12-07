@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useWorkspaceStore } from "@/lib/workspace-store";
+import { flushWorkspaceSync } from "@/lib/cloud-sync";
 import { useToast } from "@/components/ui/toast";
 import {
   DEFAULT_SITE_TRADES,
@@ -119,6 +120,8 @@ export default function SitesPage() {
       contactPerson: "",
       status: "ACTIVE",
     });
+
+    void flushWorkspaceSync();
 
     toast({
       type: "success",

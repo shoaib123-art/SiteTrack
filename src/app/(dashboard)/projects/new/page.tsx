@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { useWorkspaceStore } from "@/lib/workspace-store";
+import { flushWorkspaceSync } from "@/lib/cloud-sync";
 
 export default function NewProjectPage() {
   const router = useRouter();
@@ -78,6 +79,8 @@ export default function NewProjectPage() {
         scopeOfWork: scopeOfWork.trim() || undefined,
       }),
     }).catch(() => undefined);
+
+    await flushWorkspaceSync().catch(() => undefined);
 
     toast({
       type: "success",

@@ -701,7 +701,7 @@ export default function NewDPRPage() {
         // Keep photos metadata in Zustand; keep large offline data URLs out of localStorage if huge
         photos: snapshot.photos.map((p) => ({
           ...p,
-          url: p.url.startsWith("data:") && p.url.length > 180000 ? "" : p.url,
+          url: p.url.startsWith("data:") && p.url.length > 900000 ? "" : p.url,
         })),
         photosCount: snapshot.photos.length,
       });
@@ -925,7 +925,7 @@ export default function NewDPRPage() {
             ...snapshot,
             photos: snapshot.photos.map((p) => ({
               ...p,
-              url: p.url.startsWith("data:") && p.url.length > 180000 ? "" : p.url,
+              url: p.url.startsWith("data:") && p.url.length > 900000 ? "" : p.url,
             })),
             photosCount: snapshot.photos.length,
           });

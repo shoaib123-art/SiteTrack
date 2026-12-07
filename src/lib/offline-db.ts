@@ -239,7 +239,7 @@ export async function syncAllPending(): Promise<{
  */
 export async function compressPhotoFile(
   file: File,
-  maxBytes: number = 800 * 1024
+  maxBytes: number = 250 * 1024
 ): Promise<Blob> {
   if (file.size <= maxBytes) return file;
 
@@ -249,7 +249,7 @@ export async function compressPhotoFile(
     img.onload = () => {
       URL.revokeObjectURL(url);
       const canvas = document.createElement("canvas");
-      const maxDim = 1600;
+      const maxDim = 1280;
       let { width, height } = img;
       if (width > maxDim || height > maxDim) {
         const ratio = Math.min(maxDim / width, maxDim / height);
@@ -267,7 +267,7 @@ export async function compressPhotoFile(
       canvas.toBlob(
         (blob) => resolve(blob || file),
         "image/jpeg",
-        0.78
+        0.72
       );
     };
     img.onerror = () => {
