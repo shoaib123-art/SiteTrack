@@ -17,7 +17,7 @@ const spinnerSizes: Record<string, string> = {
 function Spinner({ size = "md", className, ...props }: SpinnerProps) {
   return (
     <div className={cn("flex items-center justify-center", className)} {...props}>
-      <Loader2 className={cn("animate-spin text-orange-600", spinnerSizes[size])} />
+      <Loader2 className={cn("animate-spin text-[var(--st-orange)]", spinnerSizes[size])} />
     </div>
   );
 }
@@ -36,14 +36,16 @@ function FullPageLoader({
   return (
     <div
       className={cn(
-        "fixed inset-0 z-50 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm",
+        "fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--st-bg)]/85 backdrop-blur-sm",
         className
       )}
       {...props}
     >
-      <Loader2 className="h-10 w-10 animate-spin text-orange-600" />
+      <Loader2 className="h-10 w-10 animate-spin text-[var(--st-orange)]" />
       {message && (
-        <p className="mt-4 text-sm font-medium text-gray-600">{message}</p>
+        <p className="mt-4 text-sm font-medium text-[var(--st-text-secondary)]">
+          {message}
+        </p>
       )}
     </div>
   );
@@ -56,7 +58,7 @@ export type SkeletonProps = React.HTMLAttributes<HTMLDivElement>;
 function Skeleton({ className, ...props }: SkeletonProps) {
   return (
     <div
-      className={cn("animate-pulse rounded-md bg-gray-200", className)}
+      className={cn("animate-pulse rounded-xl bg-[var(--st-bg-secondary)]", className)}
       {...props}
     />
   );
@@ -84,7 +86,10 @@ function SkeletonText({
 function SkeletonCard({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("rounded-lg border border-gray-200 p-6 space-y-4", className)}
+      className={cn(
+        "space-y-4 rounded-2xl border border-[var(--st-border)] bg-[var(--st-surface)] p-6",
+        className
+      )}
       {...props}
     >
       <Skeleton className="h-6 w-1/2" />

@@ -6,6 +6,30 @@ import { ToastProvider, useToast } from "@/components/ui/toast";
 import { syncAllPending } from "@/lib/offline-db";
 import { hydrateWorkspaceForUser, flushWorkspaceSync } from "@/lib/cloud-sync";
 import { useWorkspaceStore } from "@/lib/workspace-store";
+import {
+  useSidebarStore,
+  applyDocumentTheme,
+} from "@/components/layout/sidebar-store";
+
+function ThemeWatcher() {
+  const themeMode = useSidebarStore((s) => s.themeMode);
+
+  React.useEffect(() => {
+    applyDocumentTheme(themeMode);
+    if (themeMode !== "system" || typeof window === "undefined" || !window.matchMedia) {
+      return;
+    }
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      const isDark = applyDocumentTheme("system");
+      useSidebarStore.setState({ highContrast: isDark });
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [themeMode]);
+
+  return null;
+}
 
 function CloudWorkspaceSync() {
   const { data: session, status } = useSession();
@@ -96,6 +120,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
       <ToastProvider>
+        <ThemeWatcher />
         <CloudWorkspaceSync />
         <OfflineSyncWatcher />
         {children}

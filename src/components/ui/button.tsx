@@ -6,20 +6,21 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--st-orange)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--st-bg)] disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
         default:
-          "bg-[#ea580c] text-white shadow-sm shadow-orange-600/20 hover:bg-[#c2410c] active:bg-[#9a3412]",
+          "bg-[var(--st-orange)] text-white shadow-sm hover:bg-[var(--st-orange-hover)] active:bg-[var(--st-orange-active)]",
         destructive:
-          "bg-[#dc2626] text-white shadow-sm hover:bg-red-700 active:bg-red-800",
+          "bg-[var(--st-danger)] text-white shadow-sm hover:brightness-95 active:brightness-90",
         outline:
-          "border border-slate-200 bg-white shadow-xs hover:border-orange-300 hover:bg-orange-50/60 active:bg-orange-100/60 text-slate-800",
+          "border border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text)] shadow-xs hover:border-[var(--st-orange)] hover:bg-[var(--st-orange-soft)]",
         secondary:
-          "bg-orange-100 text-orange-900 shadow-xs hover:bg-orange-200 active:bg-orange-300",
-        ghost: "hover:bg-orange-50 text-slate-700 active:bg-orange-100",
-        link: "text-[#ea580c] underline-offset-4 hover:underline",
+          "bg-[var(--st-orange-soft)] text-[var(--st-orange)] shadow-xs hover:brightness-95",
+        ghost:
+          "text-[var(--st-text-secondary)] hover:bg-[var(--st-bg-secondary)] hover:text-[var(--st-text)]",
+        link: "text-[var(--st-orange)] underline-offset-4 hover:underline",
       },
       size: {
         default: "h-10 px-4 py-2",

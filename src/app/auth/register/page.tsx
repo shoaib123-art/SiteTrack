@@ -99,19 +99,19 @@ export default function RegisterPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col items-center text-center text-white">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 shadow-lg shadow-orange-500/30">
+      <div className="flex flex-col items-center text-center text-[var(--st-text)]">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--st-orange)] shadow-lg shadow-orange-600/25">
           <HardHat className="h-8 w-8 text-white" />
         </div>
-        <h1 className="mt-4 text-2xl font-bold tracking-tight">
+        <h1 className="mt-4 text-2xl font-bold tracking-tight text-[var(--st-text)]">
           Create your SiteTrack workspace
         </h1>
-        <p className="mt-1 text-sm text-orange-200">
+        <p className="mt-1 text-sm text-[var(--st-text-secondary)]">
           14-day free trial · Multi-tenant construction supervision
         </p>
       </div>
 
-      <Card className="border-slate-200/80 shadow-2xl">
+      <Card className="shadow-[var(--st-shadow-elevated)]">
         <CardHeader className="space-y-1">
           <CardTitle className="text-xl">Organisation Sign Up</CardTitle>
           <CardDescription>

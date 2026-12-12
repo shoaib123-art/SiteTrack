@@ -58,22 +58,24 @@ export default function LoginPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col items-center text-center text-white">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EA580C] shadow-lg shadow-orange-600/30">
+      <div className="flex flex-col items-center text-center text-[var(--st-text)]">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--st-orange)] shadow-lg shadow-orange-600/25">
           <HardHat className="h-8 w-8 text-white" />
         </div>
-        <span className="mt-4 inline-flex items-center rounded-full bg-orange-600/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-orange-400">
+        <span className="mt-4 inline-flex items-center rounded-full bg-[var(--st-orange-soft)] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--st-orange)]">
           SiteTrack Field Portal
         </span>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">Sign in to SiteTrack</h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[var(--st-text)]">
+          Sign in to SiteTrack
+        </h1>
+        <p className="mt-1 text-sm text-[var(--st-text-secondary)]">
           Built for site engineers &amp; project controls · Offline-ready
         </p>
       </div>
 
-      <Card className="border-slate-200/90 shadow-2xl">
+      <Card className="shadow-[var(--st-shadow-elevated)]">
         <CardHeader className="space-y-1 pb-4">
-          <CardTitle className="text-xl text-slate-900">Welcome back</CardTitle>
+          <CardTitle className="text-xl">Welcome back</CardTitle>
           <CardDescription>
             Enter your email and password to open Today&apos;s Progress
           </CardDescription>

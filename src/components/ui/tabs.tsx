@@ -57,7 +57,7 @@ function TabsList({
     <div
       role="tablist"
       className={cn(
-        "inline-flex h-10 items-center justify-center rounded-lg bg-gray-100 p-1 text-gray-500",
+        "inline-flex h-11 items-center justify-center rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] p-1 text-[var(--st-text-secondary)]",
         className
       )}
       {...props}
@@ -87,10 +87,10 @@ function TabsTrigger({
       aria-selected={isActive}
       data-state={isActive ? "active" : "inactive"}
       className={cn(
-        "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex items-center justify-center whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--st-orange)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
         isActive
-          ? "bg-white text-gray-900 shadow-sm"
-          : "text-gray-500 hover:text-gray-700",
+          ? "bg-[var(--st-surface)] text-[var(--st-text)] shadow-xs"
+          : "text-[var(--st-text-secondary)] hover:text-[var(--st-text)]",
         className
       )}
       onClick={() => setActiveTab(value)}

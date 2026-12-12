@@ -13,12 +13,12 @@ export interface ProgressBarProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const colorMap: Record<string, string> = {
-  orange: "bg-orange-600",
-  blue: "bg-blue-600",
-  green: "bg-green-600",
-  red: "bg-red-600",
-  yellow: "bg-yellow-500",
-  purple: "bg-purple-600",
+  orange: "bg-[var(--st-orange)]",
+  blue: "bg-[var(--st-info)]",
+  green: "bg-[var(--st-success)]",
+  red: "bg-[var(--st-danger)]",
+  yellow: "bg-[var(--st-warning)]",
+  purple: "bg-[var(--st-info)]",
 };
 
 const sizeMap: Record<string, string> = {
@@ -44,10 +44,10 @@ function ProgressBar({
       {(label || showValue) && (
         <div className="mb-1.5 flex items-center justify-between">
           {label && (
-            <span className="text-sm font-medium text-gray-700">{label}</span>
+            <span className="text-sm font-medium text-[var(--st-text)]">{label}</span>
           )}
           {showValue && (
-            <span className="text-sm font-medium text-gray-500">
+            <span className="tabular-nums text-sm font-semibold text-[var(--st-text-secondary)]">
               {Math.round(percentage)}%
             </span>
           )}
@@ -55,7 +55,7 @@ function ProgressBar({
       )}
       <div
         className={cn(
-          "w-full overflow-hidden rounded-full bg-gray-200",
+          "w-full overflow-hidden rounded-full bg-[var(--st-bg-secondary)]",
           sizeMap[size]
         )}
       >

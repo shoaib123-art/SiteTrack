@@ -31,9 +31,9 @@ function StatCard({
         : "down";
 
   const trendColor = {
-    up: "text-green-600 bg-green-50",
-    down: "text-red-600 bg-red-50",
-    neutral: "text-gray-500 bg-gray-50",
+    up: "text-[var(--st-success)] bg-[var(--st-success-soft)]",
+    down: "text-[var(--st-danger)] bg-[var(--st-danger-soft)]",
+    neutral: "text-[var(--st-text-secondary)] bg-[var(--st-bg-secondary)]",
   }[trend];
 
   const TrendIcon = {
@@ -45,18 +45,22 @@ function StatCard({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-lg border border-gray-200 bg-white p-6 shadow-sm",
+        "relative overflow-hidden rounded-2xl border border-[var(--st-border)] bg-[var(--st-surface)] p-5 shadow-[var(--st-shadow-card)] transition-colors sm:p-6",
         className
       )}
       {...props}
     >
       <div className="flex items-start justify-between">
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-gray-500">{label}</p>
-          <p className="text-2xl font-bold text-gray-900">{value}</p>
+        <div className="space-y-1.5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--st-text-secondary)]">
+            {label}
+          </p>
+          <p className="tabular-nums text-2xl font-bold text-[var(--st-text)]">
+            {value}
+          </p>
         </div>
         {icon && (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--st-orange-soft)] text-[var(--st-orange)]">
             {icon}
           </div>
         )}
@@ -66,7 +70,7 @@ function StatCard({
         <div className="mt-3 flex items-center gap-1.5">
           <span
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold",
               trendColor
             )}
           >
@@ -74,7 +78,7 @@ function StatCard({
             {Math.abs(change)}%
           </span>
           {changeLabel && (
-            <span className="text-xs text-gray-500">{changeLabel}</span>
+            <span className="text-xs text-[var(--st-text-secondary)]">{changeLabel}</span>
           )}
         </div>
       )}
@@ -115,15 +119,15 @@ function Sparkline({
   const areaPath = `${linePath} L${width - padding},${height} L${padding},${height} Z`;
 
   const strokeColor = {
-    up: "#16a34a",
-    down: "#dc2626",
-    neutral: "#6b7280",
+    up: "#21A179",
+    down: "#D94F4F",
+    neutral: "#64748B",
   }[trend];
 
   const fillColor = {
-    up: "rgba(22, 163, 74, 0.1)",
-    down: "rgba(220, 38, 38, 0.1)",
-    neutral: "rgba(107, 114, 128, 0.1)",
+    up: "rgba(33, 161, 121, 0.14)",
+    down: "rgba(217, 79, 79, 0.14)",
+    neutral: "rgba(100, 116, 139, 0.12)",
   }[trend];
 
   return (

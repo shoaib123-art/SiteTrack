@@ -34,17 +34,17 @@ export function useToast() {
 }
 
 const toastIcons: Record<ToastType, React.ReactNode> = {
-  success: <CheckCircle2 className="h-5 w-5 text-green-500" />,
-  error: <AlertCircle className="h-5 w-5 text-red-500" />,
-  warning: <AlertTriangle className="h-5 w-5 text-yellow-500" />,
-  info: <Info className="h-5 w-5 text-blue-500" />,
+  success: <CheckCircle2 className="h-5 w-5 text-[var(--st-success)]" />,
+  error: <AlertCircle className="h-5 w-5 text-[var(--st-danger)]" />,
+  warning: <AlertTriangle className="h-5 w-5 text-[var(--st-warning)]" />,
+  info: <Info className="h-5 w-5 text-[var(--st-info)]" />,
 };
 
 const toastStyles: Record<ToastType, string> = {
-  success: "border-green-200 bg-green-50",
-  error: "border-red-200 bg-red-50",
-  warning: "border-yellow-200 bg-yellow-50",
-  info: "border-blue-200 bg-blue-50",
+  success: "border-[var(--st-success)]/40 bg-[var(--st-surface-elevated)]",
+  error: "border-[var(--st-danger)]/40 bg-[var(--st-surface-elevated)]",
+  warning: "border-[var(--st-warning)]/40 bg-[var(--st-surface-elevated)]",
+  info: "border-[var(--st-info)]/40 bg-[var(--st-surface-elevated)]",
 };
 
 function ToastItem({
@@ -69,7 +69,7 @@ function ToastItem({
   return (
     <div
       className={cn(
-        "pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg border p-4 shadow-lg transition-all duration-300",
+        "pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border p-4 text-[var(--st-text)] shadow-[var(--st-shadow-elevated)] transition-all duration-300",
         toastStyles[t.type],
         isExiting ? "opacity-0 translate-x-4" : "opacity-100 translate-x-0"
       )}
@@ -77,15 +77,15 @@ function ToastItem({
     >
       <div className="shrink-0 mt-0.5">{toastIcons[t.type]}</div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-gray-900">{t.title}</p>
+        <p className="text-sm font-semibold text-[var(--st-text)]">{t.title}</p>
         {t.description && (
-          <p className="mt-1 text-sm text-gray-600">{t.description}</p>
+          <p className="mt-1 text-sm text-[var(--st-text-secondary)]">{t.description}</p>
         )}
       </div>
       <button
         type="button"
         onClick={() => onDismiss(t.id)}
-        className="shrink-0 rounded-md p-1 text-gray-400 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className="shrink-0 rounded-lg p-1 text-[var(--st-text-secondary)] hover:bg-[var(--st-bg-secondary)] hover:text-[var(--st-text)] focus:outline-none focus:ring-2 focus:ring-[var(--st-orange)]"
       >
         <X className="h-4 w-4" />
       </button>
@@ -123,7 +123,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       {mounted &&
         createPortal(
-          <div className="pointer-events-none fixed bottom-0 right-0 z-[100] flex max-h-screen flex-col gap-2 p-4 sm:max-w-[420px] w-full">
+          <div className="pointer-events-none fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-0 z-[100] flex max-h-screen w-full flex-col gap-2 p-4 md:bottom-0 sm:max-w-[420px]">
             {toasts.map((t) => (
               <ToastItem key={t.id} toast={t} onDismiss={dismiss} />
             ))}

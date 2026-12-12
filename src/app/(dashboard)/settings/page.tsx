@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useSession } from "next-auth/react";
-import { Shield, CreditCard, Bell, Building2, User } from "lucide-react";
+import { Shield, CreditCard, Bell, Building2, User, Sun, Moon, Monitor } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,10 +11,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SUBSCRIPTION_PLANS } from "@/lib/constants";
 import { formatCurrency } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
+import { useSidebarStore, type ThemeMode } from "@/components/layout/sidebar-store";
 
 export default function SettingsPage() {
   const { data: session } = useSession();
   const { toast } = useToast();
+  const { themeMode, setThemeMode } = useSidebarStore();
 
   const [name, setName] = React.useState(session?.user?.name || "");
   const [phone, setPhone] = React.useState("");
@@ -85,6 +87,51 @@ export default function SettingsPage() {
                 onChange={(e) => setPhone(e.target.value)}
               />
               <Button onClick={() => handleSave("Profile")}>Save Profile</Button>
+            </CardContent>
+          </Card>
+
+          <Card className="mt-4">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sun className="h-5 w-5 text-[var(--st-orange)]" />
+                Appearance &amp; Theme
+              </CardTitle>
+              <CardDescription>
+                Choose Light, Dark, or follow your device system setting automatically
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid max-w-lg grid-cols-3 gap-2.5">
+                {([
+                  { value: "light", label: "Light", icon: Sun },
+                  { value: "dark", label: "Dark", icon: Moon },
+                  { value: "system", label: "System", icon: Monitor },
+                ] as Array<{ value: ThemeMode; label: string; icon: typeof Sun }>).map((opt) => {
+                  const Icon = opt.icon;
+                  const active = themeMode === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        setThemeMode(opt.value);
+                        toast({
+                          type: "success",
+                          title: `Theme set to ${opt.label}`,
+                        });
+                      }}
+                      className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${
+                        active
+                          ? "border-[var(--st-orange)] bg-[var(--st-orange-soft)] text-[var(--st-orange)]"
+                          : "border-[var(--st-border)] bg-[var(--st-bg-secondary)] text-[var(--st-text)] hover:border-[var(--st-orange)]"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

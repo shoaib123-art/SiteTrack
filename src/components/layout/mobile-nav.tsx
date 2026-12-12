@@ -28,9 +28,9 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md md:hidden"
+      className="st-safe-bottom fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--st-border)] bg-[var(--st-surface)]/95 backdrop-blur-md transition-colors md:hidden"
     >
-      <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
+      <div className="grid grid-cols-4 gap-1.5 px-2 py-1.5">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive =
@@ -44,7 +44,7 @@ export function MobileBottomNav() {
               <Link
                 key={tab.href}
                 href={tab.href}
-                className="-mt-1 flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl bg-[#EA580C] px-2 py-1.5 text-[11px] font-bold text-white shadow-md shadow-orange-600/25 transition-transform active:scale-95 hover:bg-[#C2410C]"
+                className="-mt-1 flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl bg-[var(--st-orange)] px-2 py-1.5 text-[11px] font-bold text-white shadow-md transition-transform active:scale-95 hover:bg-[var(--st-orange-hover)]"
               >
                 <Icon className="h-5 w-5" />
                 <span>{t[tab.key]}</span>
@@ -59,8 +59,8 @@ export function MobileBottomNav() {
               className={cn(
                 "flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-colors",
                 isActive
-                  ? "bg-orange-50 text-[#EA580C]"
-                  : "text-slate-600 hover:bg-slate-100"
+                  ? "bg-[var(--st-orange-soft)] text-[var(--st-orange)]"
+                  : "text-[var(--st-text-secondary)] hover:bg-[var(--st-bg-secondary)] hover:text-[var(--st-text)]"
               )}
             >
               <Icon className="h-5 w-5" />

@@ -17,10 +17,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <div className="w-full">
         {label && (
-          <label
-            htmlFor={textareaId}
-            className="mb-1.5 block text-sm font-medium text-gray-700"
-          >
+          <label htmlFor={textareaId} className="st-form-label">
             {label}
           </label>
         )}
@@ -28,14 +25,15 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           id={textareaId}
           ref={ref}
           className={cn(
-            "flex min-h-[80px] w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 resize-y",
-            error && "border-red-500 focus:ring-red-500 focus:border-red-500",
+            "flex min-h-[88px] w-full resize-y rounded-xl border border-[var(--st-border)] bg-[var(--st-surface)] px-3.5 py-2.5 text-base text-[var(--st-text)] placeholder:text-[var(--st-text-secondary)] transition-colors focus:border-[var(--st-orange)] focus:outline-none focus:ring-2 focus:ring-[var(--st-orange)]/25 disabled:cursor-not-allowed disabled:bg-[var(--st-bg-secondary)] disabled:text-[var(--st-text-secondary)] sm:text-sm",
+            error &&
+              "border-[var(--st-danger)] focus:border-[var(--st-danger)] focus:ring-[var(--st-danger)]/25",
             className
           )}
           {...props}
         />
         {error && (
-          <p className="mt-1 text-xs text-red-600">{error}</p>
+          <p className="mt-1.5 text-xs font-medium text-[var(--st-danger)]">{error}</p>
         )}
       </div>
     );

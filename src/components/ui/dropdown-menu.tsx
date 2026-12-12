@@ -105,7 +105,7 @@ function DropdownMenuContent({
     <div
       ref={contentRef}
       className={cn(
-        "absolute z-50 min-w-[8rem] overflow-hidden rounded-md border border-gray-200 bg-white p-1 shadow-lg animate-in fade-in-0 zoom-in-95",
+        "absolute z-50 min-w-[8rem] overflow-hidden rounded-xl border border-[var(--st-border)] bg-[var(--st-surface-elevated)] p-1.5 text-[var(--st-text)] shadow-[var(--st-shadow-elevated)] animate-in fade-in-0 zoom-in-95",
         alignmentClasses[align],
         className
       )}
@@ -137,8 +137,9 @@ function DropdownMenuItem({
       type="button"
       role="menuitem"
       className={cn(
-        "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-gray-100 hover:bg-gray-100 disabled:pointer-events-none disabled:opacity-50",
-        destructive && "text-red-600 hover:bg-red-50 focus:bg-red-50",
+        "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none transition-colors hover:bg-[var(--st-bg-secondary)] focus:bg-[var(--st-bg-secondary)] disabled:pointer-events-none disabled:opacity-50",
+        destructive &&
+          "text-[var(--st-danger)] hover:bg-[var(--st-danger-soft)] focus:bg-[var(--st-danger-soft)]",
         className
       )}
       onClick={(e) => {
@@ -158,7 +159,7 @@ function DropdownMenuSeparator({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("-mx-1 my-1 h-px bg-gray-200", className)}
+      className={cn("-mx-1 my-1 h-px bg-[var(--st-border)]", className)}
       role="separator"
       {...props}
     />
@@ -171,7 +172,7 @@ function DropdownMenuLabel({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("px-2 py-1.5 text-xs font-semibold text-gray-500", className)}
+      className={cn("px-2.5 py-1.5 text-xs font-semibold text-[var(--st-text-secondary)]", className)}
       {...props}
     />
   );

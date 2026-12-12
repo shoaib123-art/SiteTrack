@@ -90,7 +90,7 @@ export function VoiceTextarea({
         <div className="mb-1.5 flex items-center justify-between">
           <label
             htmlFor={inputId}
-            className="block text-sm font-medium text-gray-700"
+            className="text-[13px] font-semibold text-[var(--st-text)]"
           >
             {label}
           </label>
@@ -99,10 +99,10 @@ export function VoiceTextarea({
               type="button"
               onClick={toggleVoice}
               className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+                "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors",
                 listening
-                  ? "bg-red-100 text-red-700 animate-pulse"
-                  : "bg-orange-50 text-orange-700 hover:bg-orange-100"
+                  ? "bg-[var(--st-danger-soft)] text-[var(--st-danger)] animate-pulse"
+                  : "bg-[var(--st-orange-soft)] text-[var(--st-orange)] hover:brightness-95"
               )}
             >
               {listening ? (
@@ -125,7 +125,7 @@ export function VoiceTextarea({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
-          "flex min-h-[88px] w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-base sm:text-sm placeholder:text-gray-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500",
+          "flex min-h-[88px] w-full rounded-xl border border-[var(--st-border)] bg-[var(--st-surface)] px-3.5 py-2.5 text-base text-[var(--st-text)] placeholder:text-[var(--st-text-secondary)] transition-colors focus:border-[var(--st-orange)] focus:outline-none focus:ring-2 focus:ring-[var(--st-orange)]/25 sm:text-sm",
           className
         )}
         {...props}

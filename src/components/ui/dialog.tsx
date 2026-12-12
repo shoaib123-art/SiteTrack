@@ -63,7 +63,7 @@ function DialogOverlay({ className, ...props }: React.HTMLAttributes<HTMLDivElem
   return (
     <div
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 backdrop-blur-sm animate-in fade-in-0",
+        "fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm animate-in fade-in-0",
         className
       )}
       {...props}
@@ -111,10 +111,10 @@ function DialogContent({
   return createPortal(
     <>
       <DialogOverlay onClick={() => { onOpenChange(false); onClose?.(); }} />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 st-safe-bottom">
         <div
           className={cn(
-            "relative w-full max-w-lg rounded-lg border border-gray-200 bg-white shadow-lg animate-in fade-in-0 zoom-in-95",
+            "relative max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--st-border)] bg-[var(--st-surface-elevated)] text-[var(--st-text)] shadow-[var(--st-shadow-elevated)] animate-in fade-in-0 zoom-in-95",
             className
           )}
           onClick={(e) => e.stopPropagation()}
@@ -122,7 +122,7 @@ function DialogContent({
         >
           <button
             type="button"
-            className="absolute right-4 top-4 rounded-sm p-1 text-gray-400 opacity-70 transition-opacity hover:opacity-100 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-orange-500"
+            className="absolute right-4 top-4 rounded-lg p-1.5 text-[var(--st-text-secondary)] opacity-80 transition-colors hover:bg-[var(--st-bg-secondary)] hover:opacity-100 hover:text-[var(--st-text)] focus:outline-none focus:ring-2 focus:ring-[var(--st-orange)]"
             onClick={() => { onOpenChange(false); onClose?.(); }}
           >
             <X className="h-4 w-4" />
@@ -166,7 +166,7 @@ function DialogTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h2
-      className={cn("text-lg font-semibold leading-none tracking-tight text-gray-900", className)}
+      className={cn("text-lg font-semibold leading-none tracking-tight text-[var(--st-text)]", className)}
       {...props}
     />
   );
@@ -178,7 +178,7 @@ function DialogDescription({
 }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
     <p
-      className={cn("text-sm text-gray-500", className)}
+      className={cn("text-sm text-[var(--st-text-secondary)]", className)}
       {...props}
     />
   );

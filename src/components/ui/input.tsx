@@ -17,10 +17,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="w-full">
         {label && (
-          <label
-            htmlFor={inputId}
-            className="mb-1.5 block text-sm font-medium text-gray-700"
-          >
+          <label htmlFor={inputId} className="st-form-label">
             {label}
           </label>
         )}
@@ -28,15 +25,16 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           type={type}
           id={inputId}
           className={cn(
-            "flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500",
-            error && "border-red-500 focus:ring-red-500 focus:border-red-500",
+            "flex h-11 w-full rounded-xl border border-[var(--st-border)] bg-[var(--st-surface)] px-3.5 py-2 text-base text-[var(--st-text)] placeholder:text-[var(--st-text-secondary)] transition-colors focus:border-[var(--st-orange)] focus:outline-none focus:ring-2 focus:ring-[var(--st-orange)]/25 disabled:cursor-not-allowed disabled:bg-[var(--st-bg-secondary)] disabled:text-[var(--st-text-secondary)] sm:text-sm",
+            error &&
+              "border-[var(--st-danger)] focus:border-[var(--st-danger)] focus:ring-[var(--st-danger)]/25",
             className
           )}
           ref={ref}
           {...props}
         />
         {error && (
-          <p className="mt-1 text-xs text-red-600">{error}</p>
+          <p className="mt-1.5 text-xs font-medium text-[var(--st-danger)]">{error}</p>
         )}
       </div>
     );

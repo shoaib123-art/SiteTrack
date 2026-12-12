@@ -14,7 +14,11 @@ import {
   WifiOff,
   Moon,
   Sun,
+  Monitor,
   RefreshCw,
+  MapPin,
+  ChevronDown,
+  Check,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import {
@@ -25,7 +29,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useSidebarStore } from "./sidebar-store";
+import { useSidebarStore, resolveIsDark, type ThemeMode } from "./sidebar-store";
 import { getPendingSyncCount, syncAllPending } from "@/lib/offline-db";
 import { flushWorkspaceSync } from "@/lib/cloud-sync";
 import { ROLE_LABELS } from "@/lib/constants";
@@ -44,9 +48,10 @@ function subscribeOnlineStatus(callback: () => void) {
 export function Header() {
   const router = useRouter();
   const { data: session } = useSession();
-  const { setMobileOpen, highContrast, toggleHighContrast } = useSidebarStore();
+  const { setMobileOpen, themeMode, setThemeMode } = useSidebarStore();
   const { toast } = useToast();
-  const { sites, dprs } = useWorkspaceStore();
+  const { sites, dprs, lastSelectedSiteId, setLastSelectedSiteId } =
+    useWorkspaceStore();
 
   const [searchQuery, setSearchQuery] = React.useState("");
   const isOnline = React.useSyncExternalStore(
@@ -101,24 +106,39 @@ export function Header() {
     (s) => !dprs.some((d) => d.siteId === s.id && d.date === todayStr)
   );
 
+  const activeSite =
+    sites.find((s) => s.id === lastSelectedSiteId) || sites[0] || null;
+  const resolvedDark = resolveIsDark(themeMode);
+
   const userName = session?.user?.name || "Workspace User";
   const userEmail = session?.user?.email || "Account Ready";
   const userRole = ROLE_LABELS[session?.user?.role || "ORG_ADMIN"] || "Admin";
 
+  const themeOptions: Array<{
+    value: ThemeMode;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { value: "light", label: "Light", icon: Sun },
+    { value: "dark", label: "Dark", icon: Moon },
+    { value: "system", label: "System", icon: Monitor },
+  ];
+
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6">
-      <div className="flex flex-1 items-center gap-3">
+    <header className="st-safe-top sticky top-0 z-20 flex min-h-16 items-center justify-between gap-2.5 border-b border-[var(--st-border)] bg-[var(--st-surface)]/95 px-3.5 backdrop-blur-md transition-colors sm:gap-4 sm:px-6">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className="rounded-lg p-2 text-slate-600 hover:bg-orange-50 lg:hidden"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--st-text-secondary)] hover:bg-[var(--st-bg-secondary)] hover:text-[var(--st-text)] lg:hidden"
           aria-label="Open menu"
         >
           <Menu className="h-5 w-5" />
         </button>
 
-        <div className="relative w-full max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        {/* Search input */}
+        <div className="relative min-w-0 flex-1 max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--st-text-secondary)]" />
           <input
             type="search"
             value={searchQuery}
@@ -129,19 +149,83 @@ export function Header() {
               }
             }}
             placeholder="Search sites, projects, or BOQ..."
-            className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+            className="h-10 w-full rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] pl-9 pr-3.5 text-sm text-[var(--st-text)] placeholder:text-[var(--st-text-secondary)] transition-colors focus:border-[var(--st-orange)] focus:bg-[var(--st-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--st-orange)]/25"
           />
         </div>
+
+        {/* Desktop Site Selector */}
+        {sites.length > 0 ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="hidden h-10 max-w-[220px] items-center gap-2 rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] px-3 text-xs font-semibold text-[var(--st-text)] transition-colors hover:border-[var(--st-orange)] md:inline-flex"
+              aria-label="Switch active site"
+            >
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--st-orange)]" />
+              <span className="truncate">
+                {activeSite ? activeSite.name : "Select Site"}
+              </span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--st-text-secondary)]" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-64">
+              <DropdownMenuLabel>Active Site Context</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {sites.map((site) => {
+                const selected = site.id === activeSite?.id;
+                return (
+                  <DropdownMenuItem
+                    key={site.id}
+                    onClick={() => {
+                      setLastSelectedSiteId(site.id);
+                      toast({
+                        type: "info",
+                        title: `Site switched to ${site.name}`,
+                      });
+                    }}
+                  >
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--st-orange)]" />
+                    <div className="min-w-0 flex-1 text-left">
+                      <p className="truncate text-xs font-semibold text-[var(--st-text)]">
+                        {site.name}
+                      </p>
+                      <p className="truncate text-[11px] text-[var(--st-text-secondary)]">
+                        {site.code}
+                      </p>
+                    </div>
+                    {selected && (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--st-orange)]" />
+                    )}
+                  </DropdownMenuItem>
+                );
+              })}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => router.push("/sites")}>
+                <span className="text-xs font-semibold text-[var(--st-orange)]">
+                  Manage all sites
+                </span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <button
+            type="button"
+            onClick={() => router.push("/sites")}
+            className="hidden h-10 items-center gap-1.5 rounded-xl border border-dashed border-[var(--st-border)] px-3 text-xs font-semibold text-[var(--st-text-secondary)] transition-colors hover:border-[var(--st-orange)] hover:text-[var(--st-orange)] md:inline-flex"
+          >
+            <MapPin className="h-3.5 w-3.5 text-[var(--st-orange)]" />
+            <span>Add Site</span>
+          </button>
+        )}
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+        {/* Connection / Sync Status */}
         <button
           type="button"
           onClick={handleManualSync}
-          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3 ${
             isOnline
-              ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-              : "bg-amber-50 text-amber-800 hover:bg-amber-100"
+              ? "bg-[var(--st-success-soft)] text-[var(--st-success)] hover:brightness-95"
+              : "bg-[var(--st-warning-soft)] text-[var(--st-warning)] hover:brightness-95"
           }`}
           title="Connection and offline queue status"
         >
@@ -154,34 +238,64 @@ export function Header() {
             {isOnline ? "Synced" : "Saved on phone"}
           </span>
           {pendingCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--st-orange)] px-1.5 py-0.5 text-[10px] font-bold text-white">
               {syncing && <RefreshCw className="h-2.5 w-2.5 animate-spin" />}
               {pendingCount}
             </span>
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={toggleHighContrast}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-orange-50"
-          title="Toggle Dark / High-Contrast sunlight mode"
-        >
-          {highContrast ? (
-            <Sun className="h-3.5 w-3.5 text-orange-500" />
-          ) : (
-            <Moon className="h-3.5 w-3.5 text-orange-600" />
-          )}
-          <span className="hidden sm:inline">
-            {highContrast ? "Daylight" : "Dark"}
-          </span>
-        </button>
-
+        {/* Global Dark / Light / System Theme Switcher */}
         <DropdownMenu>
-          <DropdownMenuTrigger className="relative rounded-lg p-2 text-slate-600 hover:bg-orange-50">
+          <DropdownMenuTrigger
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] px-2.5 text-xs font-semibold text-[var(--st-text)] transition-colors hover:border-[var(--st-orange)]"
+            title="Switch theme (Light / Dark / System)"
+            aria-label="Theme mode"
+          >
+            {resolvedDark ? (
+              <Moon className="h-3.5 w-3.5 text-[var(--st-orange)]" />
+            ) : (
+              <Sun className="h-3.5 w-3.5 text-[var(--st-orange)]" />
+            )}
+            <span className="hidden sm:inline">
+              {themeMode === "system"
+                ? "Auto"
+                : themeMode === "dark"
+                  ? "Dark"
+                  : "Light"}
+            </span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuLabel>Theme Mode</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {themeOptions.map((opt) => {
+              const Icon = opt.icon;
+              const active = themeMode === opt.value;
+              return (
+                <DropdownMenuItem
+                  key={opt.value}
+                  onClick={() => setThemeMode(opt.value)}
+                >
+                  <Icon className="h-4 w-4 text-[var(--st-orange)]" />
+                  <span className="flex-1 text-left font-medium">{opt.label}</span>
+                  {active && (
+                    <Check className="h-3.5 w-3.5 text-[var(--st-orange)]" />
+                  )}
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Notifications */}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--st-text-secondary)] hover:bg-[var(--st-bg-secondary)] hover:text-[var(--st-text)]"
+            aria-label="Notifications"
+          >
             <Bell className="h-5 w-5" />
             {sitesMissingDpr.length > 0 && (
-              <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-orange-600 text-[10px] font-bold text-white">
+              <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--st-orange)] text-[10px] font-bold text-white">
                 {sitesMissingDpr.length}
               </span>
             )}
@@ -192,8 +306,8 @@ export function Header() {
             {sitesMissingDpr.length === 0 ? (
               <DropdownMenuItem onClick={() => router.push("/dprs")}>
                 <div className="space-y-0.5 text-left">
-                  <p className="font-medium text-slate-900">All caught up</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="font-medium text-[var(--st-text)]">All caught up</p>
+                  <p className="text-xs text-[var(--st-text-secondary)]">
                     Add sites and submit daily reports to track alerts here.
                   </p>
                 </div>
@@ -205,8 +319,10 @@ export function Header() {
                   onClick={() => router.push(`/dprs/new?siteId=${site.id}`)}
                 >
                   <div className="space-y-0.5 text-left">
-                    <p className="font-medium text-slate-900">Daily Report Due</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="font-medium text-[var(--st-text)]">
+                      Daily Report Due
+                    </p>
+                    <p className="text-xs text-[var(--st-text-secondary)]">
                       {site.name} has no DPR submitted for today yet.
                     </p>
                   </div>
@@ -216,28 +332,29 @@ export function Header() {
           </DropdownMenuContent>
         </DropdownMenu>
 
+        {/* User Profile */}
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-2.5 rounded-lg p-1.5 hover:bg-orange-50">
+          <DropdownMenuTrigger className="flex items-center gap-2 rounded-xl p-1 hover:bg-[var(--st-bg-secondary)]">
             <Avatar name={userName} size="sm" />
             <div className="hidden text-left md:block">
-              <p className="text-xs font-semibold text-slate-900">{userName}</p>
-              <p className="text-[11px] text-slate-500">{userRole}</p>
+              <p className="text-xs font-semibold text-[var(--st-text)]">{userName}</p>
+              <p className="text-[11px] text-[var(--st-text-secondary)]">{userRole}</p>
             </div>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-56">
             <DropdownMenuLabel>
-              <p className="text-sm font-medium text-slate-900">{userName}</p>
-              <p className="truncate text-xs font-normal text-slate-500">
+              <p className="text-sm font-semibold text-[var(--st-text)]">{userName}</p>
+              <p className="truncate text-xs font-normal text-[var(--st-text-secondary)]">
                 {userEmail}
               </p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => router.push("/settings")}>
-              <User className="h-4 w-4 text-slate-500" />
+              <User className="h-4 w-4 text-[var(--st-text-secondary)]" />
               Profile
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => router.push("/settings")}>
-              <Settings className="h-4 w-4 text-slate-500" />
+              <Settings className="h-4 w-4 text-[var(--st-text-secondary)]" />
               Settings
             </DropdownMenuItem>
             <DropdownMenuSeparator />

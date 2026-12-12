@@ -28,6 +28,7 @@ import type {
 } from "@/lib/workspace-store";
 import { formatCurrency } from "@/lib/utils";
 import { useIsMobile, hapticTap } from "@/lib/ui-feedback";
+import { useSidebarStore, resolveIsDark } from "@/components/layout/sidebar-store";
 
 export interface ChartFeedFilter {
   eventType: string;
@@ -47,7 +48,7 @@ interface ProgressChartsProps {
   onSelectFilter: (filter: ChartFeedFilter | null) => void;
 }
 
-const SLICE_COLORS = ["#ea580c", "#16a34a", "#f59e0b", "#0284c7", "#64748b"];
+const SLICE_COLORS = ["#F36B16", "#21A179", "#E5A52D", "#3987CC", "#64748B"];
 
 function AnimatedProgressRing({
   actualPct,
@@ -62,7 +63,7 @@ function AnimatedProgressRing({
   const offset = circ - (clamped / 100) * circ;
   const diff = actualPct - plannedPct;
   const ringStroke =
-    diff < -10 ? "#dc2626" : diff < -2 ? "#f59e0b" : "#16a34a";
+    diff < -10 ? "#D94F4F" : diff < -2 ? "#E5A52D" : "#21A179";
 
   return (
     <div className="flex items-center gap-5">
@@ -72,7 +73,7 @@ function AnimatedProgressRing({
             cx="55"
             cy="55"
             r={r}
-            stroke="#e2e8f0"
+            stroke="var(--st-border)"
             strokeWidth="10"
             fill="none"
           />
@@ -140,6 +141,25 @@ export function ProgressCharts({
   onSelectFilter,
 }: ProgressChartsProps) {
   const isMobile = useIsMobile();
+  const themeMode = useSidebarStore((s) => s.themeMode);
+  const isDark = resolveIsDark(themeMode);
+  const chartColors = {
+    orange: isDark ? "#F36B16" : "#E96816",
+    success: "#21A179",
+    warning: "#E5A52D",
+    danger: "#D94F4F",
+    info: "#3987CC",
+    grid: isDark ? "#34445A" : "#E1E6ED",
+    tick: isDark ? "#AAB9CA" : "#64748B",
+    neutralBar: isDark ? "#34445A" : "#94A3B8",
+    tooltipStyle: {
+      backgroundColor: isDark ? "#26364B" : "#FFFFFF",
+      border: `1px solid ${isDark ? "#34445A" : "#E1E6ED"}`,
+      borderRadius: "12px",
+      color: isDark ? "#F4F7FB" : "#182638",
+      fontSize: "12px",
+    } satisfies React.CSSProperties,
+  };
   const [dailyRange, setDailyRange] = React.useState<7 | 14>(7);
   const [mobileChartIdx, setMobileChartIdx] = React.useState(0);
   const [nowMs] = React.useState(() => Date.now());
@@ -341,12 +361,12 @@ export function ProgressCharts({
                   }
                 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis type="number" domain={[0, 100]} unit="%" fontSize={10} />
-                <YAxis type="category" dataKey="section" width={88} fontSize={10} />
-                <Tooltip />
-                <Bar dataKey="actual" name="Actual %" fill="#ea580c" radius={[0, 6, 6, 0]} />
-                <Bar dataKey="planned" name="Planned %" fill="#2563eb" radius={[0, 6, 6, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+                <XAxis type="number" domain={[0, 100]} unit="%" fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+                <YAxis type="category" dataKey="section" width={88} fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+                <Tooltip contentStyle={chartColors.tooltipStyle} />
+                <Bar dataKey="actual" name="Actual %" fill={chartColors.orange} radius={[0, 6, 6, 0]} />
+                <Bar dataKey="planned" name="Planned %" fill={chartColors.info} radius={[0, 6, 6, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -360,16 +380,16 @@ export function ProgressCharts({
         <div className="h-52">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={sCurveData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="date" fontSize={10} />
-              <YAxis unit="%" domain={[0, 100]} fontSize={10} />
-              <Tooltip />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+              <XAxis dataKey="date" fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+              <YAxis unit="%" domain={[0, 100]} fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+              <Tooltip contentStyle={chartColors.tooltipStyle} />
+              <Legend wrapperStyle={{ fontSize: 11, color: chartColors.tick }} />
               <Line
                 type="monotone"
                 dataKey="planned"
                 name="Planned %"
-                stroke="#2563eb"
+                stroke={chartColors.info}
                 strokeWidth={2}
                 strokeDasharray="4 4"
               />
@@ -377,7 +397,7 @@ export function ProgressCharts({
                 type="monotone"
                 dataKey="actual"
                 name="Actual %"
-                stroke="#ea580c"
+                stroke={chartColors.orange}
                 strokeWidth={2.5}
               />
             </LineChart>
@@ -396,10 +416,10 @@ export function ProgressCharts({
               key={n}
               type="button"
               onClick={() => setDailyRange(n)}
-              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+              className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold ${
                 dailyRange === n
-                  ? "bg-orange-600 text-white"
-                  : "border border-slate-200 text-slate-600"
+                  ? "bg-[var(--st-orange)] text-white"
+                  : "border border-[var(--st-border)] text-[var(--st-text-secondary)]"
               }`}
             >
               {n}d
@@ -420,11 +440,11 @@ export function ProgressCharts({
                 });
               }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="day" fontSize={10} />
-              <YAxis fontSize={10} />
-              <Tooltip />
-              <Bar dataKey="outputUnits" name="Output Qty" fill="#ea580c" radius={[4, 4, 0, 0]} />
+              <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+              <XAxis dataKey="day" fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+              <YAxis fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+              <Tooltip contentStyle={chartColors.tooltipStyle} />
+              <Bar dataKey="outputUnits" name="Output Qty" fill={chartColors.orange} radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -438,7 +458,7 @@ export function ProgressCharts({
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="h-44">
             {manpowerPieData.length === 0 ? (
-              <p className="py-16 text-center text-xs text-slate-500">
+              <p className="py-16 text-center text-xs text-[var(--st-text-secondary)]">
                 No manpower logged yet.
               </p>
             ) : (
@@ -462,8 +482,8 @@ export function ProgressCharts({
                       <Cell key={i} fill={SLICE_COLORS[i % SLICE_COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: 10 }} />
+                  <Tooltip contentStyle={chartColors.tooltipStyle} />
+                  <Legend wrapperStyle={{ fontSize: 10, color: chartColors.tick }} />
                 </PieChart>
               </ResponsiveContainer>
             )}
@@ -471,11 +491,11 @@ export function ProgressCharts({
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dailyWindow.slice(-7)}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="day" fontSize={9} />
-                <YAxis fontSize={9} />
-                <Tooltip />
-                <Bar dataKey="workers" name="Workers" fill="#ea580c" radius={[3, 3, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+                <XAxis dataKey="day" fontSize={9} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+                <YAxis fontSize={9} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+                <Tooltip contentStyle={chartColors.tooltipStyle} />
+                <Bar dataKey="workers" name="Workers" fill={chartColors.orange} radius={[3, 3, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -488,21 +508,21 @@ export function ProgressCharts({
       question: "Is equipment being used?",
       node:
         equipmentBarData.length === 0 ? (
-          <p className="py-12 text-center text-xs text-slate-500">
+          <p className="py-12 text-center text-xs text-[var(--st-text-secondary)]">
             No equipment counters logged yet.
           </p>
         ) : (
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={equipmentBarData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="name" fontSize={10} />
-                <YAxis fontSize={10} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="working" stackId="eq" fill="#16a34a" name="Working" />
-                <Bar dataKey="idle" stackId="eq" fill="#f59e0b" name="Idle" />
-                <Bar dataKey="breakdown" stackId="eq" fill="#dc2626" name="Breakdown" />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+                <XAxis dataKey="name" fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+                <YAxis fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+                <Tooltip contentStyle={chartColors.tooltipStyle} />
+                <Legend wrapperStyle={{ fontSize: 10, color: chartColors.tick }} />
+                <Bar dataKey="working" stackId="eq" fill={chartColors.success} name="Working" />
+                <Bar dataKey="idle" stackId="eq" fill={chartColors.warning} name="Idle" />
+                <Bar dataKey="breakdown" stackId="eq" fill={chartColors.danger} name="Breakdown" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -514,7 +534,7 @@ export function ProgressCharts({
       question: "What is slowing the work?",
       node:
         issuePieData.length === 0 ? (
-          <p className="py-12 text-center text-xs text-slate-500">
+          <p className="py-12 text-center text-xs text-[var(--st-text-secondary)]">
             No hindrances or issues raised yet.
           </p>
         ) : (
@@ -540,8 +560,8 @@ export function ProgressCharts({
                     <Cell key={i} fill={SLICE_COLORS[i % SLICE_COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Tooltip contentStyle={chartColors.tooltipStyle} />
+                <Legend wrapperStyle={{ fontSize: 11, color: chartColors.tick }} />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -562,14 +582,14 @@ export function ProgressCharts({
                 onSelectFilter({ eventType: "DPR", label: "Quality Inspections" });
               }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis type="number" fontSize={10} />
-              <YAxis type="category" dataKey="label" width={85} fontSize={10} />
-              <Tooltip />
-              <Legend wrapperStyle={{ fontSize: 10 }} />
-              <Bar dataKey="PASS" stackId="qa" fill="#16a34a" name="Pass" />
-              <Bar dataKey="PENDING" stackId="qa" fill="#f59e0b" name="Pending" />
-              <Bar dataKey="FAIL" stackId="qa" fill="#dc2626" name="Fail" />
+              <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+              <XAxis type="number" fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+              <YAxis type="category" dataKey="label" width={85} fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+              <Tooltip contentStyle={chartColors.tooltipStyle} />
+              <Legend wrapperStyle={{ fontSize: 10, color: chartColors.tick }} />
+              <Bar dataKey="PASS" stackId="qa" fill={chartColors.success} name="Pass" />
+              <Bar dataKey="PENDING" stackId="qa" fill={chartColors.warning} name="Pending" />
+              <Bar dataKey="FAIL" stackId="qa" fill={chartColors.danger} name="Fail" />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -589,11 +609,11 @@ export function ProgressCharts({
                 onSelectFilter({ eventType: "ISSUE", label: "Weather / Lost Hours" });
               }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="day" fontSize={10} />
-              <YAxis unit="h" fontSize={10} />
-              <Tooltip />
-              <Bar dataKey="hoursLost" name="Hours Lost" fill="#dc2626" radius={[4, 4, 0, 0]} />
+              <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+              <XAxis dataKey="day" fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+              <YAxis unit="h" fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+              <Tooltip contentStyle={chartColors.tooltipStyle} />
+              <Bar dataKey="hoursLost" name="Hours Lost" fill={chartColors.danger} radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -608,13 +628,13 @@ export function ProgressCharts({
           <div className="flex flex-wrap justify-between gap-2 text-xs">
             <span>
               Certified:{" "}
-              <strong className="text-emerald-700">
+              <strong className="text-[var(--st-success)]">
                 {formatCurrency(certifiedEarned, currency)}
               </strong>
             </span>
             <span>
               Budget:{" "}
-              <strong className="text-slate-900">
+              <strong className="text-[var(--st-text)]">
                 {formatCurrency(totalBudget, currency)}
               </strong>
             </span>
@@ -622,13 +642,13 @@ export function ProgressCharts({
           <div className="h-40">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={costData} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis type="number" fontSize={10} />
-                <YAxis type="category" dataKey="name" width={100} fontSize={10} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="Certified" fill="#16a34a" radius={[0, 4, 4, 0]} />
-                <Bar dataKey="Budget" fill="#94a3b8" radius={[0, 4, 4, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartColors.grid} />
+                <XAxis type="number" fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+                <YAxis type="category" dataKey="name" width={100} fontSize={10} tick={{ fill: chartColors.tick }} stroke={chartColors.grid} />
+                <Tooltip contentStyle={chartColors.tooltipStyle} />
+                <Legend wrapperStyle={{ fontSize: 10, color: chartColors.tick }} />
+                <Bar dataKey="Certified" fill={chartColors.success} radius={[0, 4, 4, 0]} />
+                <Bar dataKey="Budget" fill={chartColors.neutralBar} radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -642,12 +662,12 @@ export function ProgressCharts({
   return (
     <div className="space-y-3">
       {activeFilter && (
-        <div className="flex items-center justify-between rounded-xl border border-orange-300 bg-orange-50 px-3.5 py-2 text-xs font-semibold text-orange-900">
+        <div className="flex items-center justify-between rounded-xl border border-[var(--st-orange)]/40 bg-[var(--st-orange-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--st-text)]">
           <span>Feed filtered by chart tap: {activeFilter.label}</span>
           <button
             type="button"
             onClick={() => onSelectFilter(null)}
-            className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-orange-700 shadow-xs"
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--st-border)] bg-[var(--st-surface)] px-2.5 py-1 text-[var(--st-orange)] shadow-xs"
           >
             <FilterX className="h-3.5 w-3.5" />
             Clear
@@ -690,44 +710,44 @@ export function ProgressCharts({
           </Card>
 
           <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                hapticTap();
-                setMobileChartIdx((i) => (i - 1 + chartCards.length) % chartCards.length);
-              }}
-              className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white"
-              aria-label="Previous chart"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <div className="flex gap-1 overflow-x-auto py-1">
-              {chartCards.map((c, idx) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setMobileChartIdx(idx)}
-                  className={`h-7 min-w-[28px] rounded-full px-2 text-xs font-bold ${
-                    idx === mobileChartIdx
-                      ? "bg-orange-600 text-white"
-                      : "bg-slate-200 text-slate-700"
-                  }`}
-                >
-                  {idx + 1}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                hapticTap();
-                setMobileChartIdx((i) => (i + 1) % chartCards.length);
-              }}
-              className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white"
-              aria-label="Next chart"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setMobileChartIdx((i) => (i - 1 + chartCards.length) % chartCards.length);
+                }}
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text)]"
+                aria-label="Previous chart"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <div className="flex gap-1 overflow-x-auto py-1">
+                {chartCards.map((c, idx) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setMobileChartIdx(idx)}
+                    className={`h-7 min-w-[28px] rounded-full px-2 text-xs font-bold ${
+                      idx === mobileChartIdx
+                        ? "bg-[var(--st-orange)] text-white"
+                        : "bg-[var(--st-bg-secondary)] text-[var(--st-text-secondary)]"
+                    }`}
+                  >
+                    {idx + 1}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setMobileChartIdx((i) => (i + 1) % chartCards.length);
+                }}
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text)]"
+                aria-label="Next chart"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
           </div>
           <p className="text-center text-[11px] text-slate-500">
             Swipe card or tap 1–10 · Tap any bar/slice to filter Activity Feed below

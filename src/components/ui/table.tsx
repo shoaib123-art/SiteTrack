@@ -5,10 +5,10 @@ const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement>
 >(({ className, ...props }, ref) => (
-  <div className="relative w-full overflow-auto">
+  <div className="relative w-full overflow-x-auto rounded-xl border border-[var(--st-border)]">
     <table
       ref={ref}
-      className={cn("w-full caption-bottom text-sm", className)}
+      className={cn("w-full caption-bottom text-sm text-[var(--st-text)]", className)}
       {...props}
     />
   </div>
@@ -21,7 +21,10 @@ const TableHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <thead
     ref={ref}
-    className={cn("border-b border-gray-200 bg-gray-50", className)}
+    className={cn(
+      "border-b border-[var(--st-border)] bg-[var(--st-bg-secondary)]",
+      className
+    )}
     {...props}
   />
 ));
@@ -46,7 +49,7 @@ const TableFooter = React.forwardRef<
   <tfoot
     ref={ref}
     className={cn(
-      "border-t border-gray-200 bg-gray-50 font-medium",
+      "border-t border-[var(--st-border)] bg-[var(--st-bg-secondary)] font-medium",
       className
     )}
     {...props}
@@ -61,7 +64,7 @@ const TableRow = React.forwardRef<
   <tr
     ref={ref}
     className={cn(
-      "border-b border-gray-200 transition-colors hover:bg-gray-50 data-[state=selected]:bg-blue-50",
+      "border-b border-[var(--st-border)] transition-colors hover:bg-[var(--st-bg-secondary)] data-[state=selected]:bg-[var(--st-info-soft)]",
       className
     )}
     {...props}
@@ -76,7 +79,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-10 px-4 text-left align-middle font-medium text-gray-500 [&:has([role=checkbox])]:pr-0",
+      "h-11 px-4 text-left align-middle text-xs font-semibold uppercase tracking-wide text-[var(--st-text-secondary)] [&:has([role=checkbox])]:pr-0",
       className
     )}
     {...props}
@@ -91,7 +94,7 @@ const TableCell = React.forwardRef<
   <td
     ref={ref}
     className={cn(
-      "px-4 py-3 align-middle text-gray-700 [&:has([role=checkbox])]:pr-0",
+      "px-4 py-3 align-middle text-[var(--st-text)] [&:has([role=checkbox])]:pr-0",
       className
     )}
     {...props}
