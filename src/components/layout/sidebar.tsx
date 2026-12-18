@@ -56,6 +56,15 @@ export function Sidebar() {
 
   const [manageOpen, setManageOpen] = React.useState(true);
 
+  React.useEffect(() => {
+    if (!isMobileOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    document.addEventListener("keydown", handleEsc);
+    return () => document.removeEventListener("keydown", handleEsc);
+  }, [isMobileOpen, setMobileOpen]);
+
   const t = TRANSLATIONS[locale];
   const tenantName = session?.user?.tenantName || "My Workspace";
   const role = session?.user?.role || "ORG_ADMIN";

@@ -760,8 +760,8 @@ export default function BOQPage() {
 
           {wbsTree.length === 0 &&
           boqItems.filter((b) => b.projectId === activeProject).length === 0 ? (
-            <p className="py-6 text-center text-sm text-slate-500">
-              No BOQ items committed yet. Upload an Excel/CSV file or quick-add an activity above.
+            <p className="py-6 text-center text-sm text-[var(--st-text-secondary)]">
+              No BOQ items committed yet. Upload a PDF, Excel, or CSV file or quick-add an activity above.
             </p>
           ) : wbsTree.length > 0 ? (
             renderTree(wbsTree)
