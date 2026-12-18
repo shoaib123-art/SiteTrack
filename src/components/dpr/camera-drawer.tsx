@@ -21,6 +21,7 @@ interface FloatingCameraDrawerProps {
   onRemovePhoto: (id: string) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  showFloatingButton?: boolean;
 }
 
 export function FloatingCameraDrawer({
@@ -34,6 +35,7 @@ export function FloatingCameraDrawer({
   onRemovePhoto,
   open,
   onOpenChange,
+  showFloatingButton = true,
 }: FloatingCameraDrawerProps) {
   const cameraInputRef = React.useRef<HTMLInputElement | null>(null);
   const activeTagItem = boqItems.find((b) => b.id === photoTagBoqId);
@@ -65,21 +67,23 @@ export function FloatingCameraDrawer({
         className="hidden"
       />
 
-      {/* Floating Camera Action Button visible on every step */}
-      <div className="fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex items-center gap-2 md:bottom-24 md:right-8">
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            onOpenChange(true);
-          }}
-          className="flex h-14 items-center gap-2 rounded-full bg-[var(--st-orange)] px-4 text-sm font-bold text-white shadow-lg transition-transform active:scale-95 hover:bg-[var(--st-orange-hover)]"
-          aria-label="Take site photo"
-        >
-          <Camera className="h-5 w-5" />
-          <span>Photo{photos.length > 0 ? ` (${photos.length})` : ""}</span>
-        </button>
-      </div>
+      {/* Optional Floating Camera Action Button (disabled when docked in header/step) */}
+      {showFloatingButton && (
+        <div className="fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex items-center gap-2 md:bottom-24 md:right-8">
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              onOpenChange(true);
+            }}
+            className="flex h-14 items-center gap-2 rounded-full bg-[var(--st-orange)] px-4 text-sm font-bold text-white shadow-lg transition-transform active:scale-95 hover:bg-[var(--st-orange-hover)]"
+            aria-label="Take site photo"
+          >
+            <Camera className="h-5 w-5" />
+            <span>Photo{photos.length > 0 ? ` (${photos.length})` : ""}</span>
+          </button>
+        </div>
+      )}
 
       {/* Responsive Camera Bottom Sheet / Modal */}
       <BottomSheet

@@ -22,7 +22,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  Calendar,
   AlertTriangle,
   MoreVertical,
   Sparkles,
@@ -33,6 +32,16 @@ import {
   CalendarClock,
   Check,
   Trash2,
+  MapPin,
+  Search,
+  Images,
+  RefreshCw,
+  Users,
+  Wrench,
+  FileText,
+  CloudUpload,
+  WifiOff,
+  Building2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +49,7 @@ import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { VoiceTextarea } from "@/components/ui/voice-textarea";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -64,12 +74,12 @@ import {
   clearActiveDprDraft,
 } from "@/lib/offline-db";
 import { flushWorkspaceSync } from "@/lib/cloud-sync";
-import { isWithinGeofence } from "@/lib/utils";
+import { isWithinGeofence, isRenderableImageUrl } from "@/lib/utils";
 import {
   DEFAULT_SITE_EQUIPMENT,
   DEFAULT_SITE_TRADES,
 } from "@/lib/constants";
-import { hapticTap, hapticSuccess, useIsMobile } from "@/lib/ui-feedback";
+import { hapticTap, hapticSuccess } from "@/lib/ui-feedback";
 import { useToast } from "@/components/ui/toast";
 import {
   useWorkspaceStore,
@@ -112,12 +122,12 @@ const HINDRANCE_CATEGORIES: DPRHindranceEntry["category"][] = [
   "Other",
 ];
 
-const MOBILE_STEPS = [
-  "Site & Weather",
-  "Work Done",
-  "Crew & Equip",
-  "Logs & Submit",
-];
+const DPR_STEPS = [
+  { id: 0, short: "Site & Details", title: "Site & Daily Details" },
+  { id: 1, short: "Work Progress", title: "Work Progress" },
+  { id: 2, short: "Photos & Docs", title: "Photographs & Documentation" },
+  { id: 3, short: "Logs & Submit", title: "Logs & Submission" },
+] as const;
 
 const subscribeOnline = (cb: () => void) => {
   window.addEventListener("online", cb);
@@ -151,14 +161,18 @@ function Stepper({
 }) {
   return (
     <div className="flex items-center gap-1.5">
-      {label && <span className="mr-1 text-xs text-slate-500">{label}</span>}
+      {label && (
+        <span className="mr-1 text-xs font-medium text-[var(--st-text-secondary)]">
+          {label}
+        </span>
+      )}
       <button
         type="button"
         onClick={() => {
           hapticTap();
           onChange(Math.max(min, Number((value - step).toFixed(2))));
         }}
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-800 active:bg-orange-50"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text)] transition-colors active:scale-95 hover:border-[var(--st-orange)]"
         aria-label="Decrease"
       >
         <Minus className="h-4 w-4" />
@@ -168,7 +182,7 @@ function Stepper({
         inputMode="decimal"
         value={value}
         onChange={(e) => onChange(Math.max(min, parseFloat(e.target.value) || 0))}
-        className="h-12 w-16 rounded-xl border border-slate-300 bg-white text-center text-base font-bold text-slate-900 focus:border-orange-500 focus:outline-none"
+        className="h-11 w-16 rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] text-center text-base font-bold tabular-nums text-[var(--st-text)] focus:border-[var(--st-orange)] focus:outline-none sm:text-sm"
       />
       <button
         type="button"
@@ -176,7 +190,7 @@ function Stepper({
           hapticTap();
           onChange(Number((value + step).toFixed(2)));
         }}
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-orange-300 bg-orange-50 text-orange-700 active:bg-orange-100"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--st-orange)]/40 bg-[var(--st-orange-soft)] text-[var(--st-orange)] transition-colors active:scale-95 hover:brightness-95"
         aria-label="Increase"
       >
         <Plus className="h-4 w-4" />
@@ -185,34 +199,98 @@ function Stepper({
   );
 }
 
+function ExpandableSection({
+  title,
+  subtitle,
+  icon,
+  badge,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  icon: React.ReactNode;
+  badge?: React.ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Card className="overflow-hidden">
+      <button
+        type="button"
+        onClick={() => {
+          hapticTap();
+          onToggle();
+        }}
+        className="flex min-h-[58px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[var(--st-bg-secondary)]/60"
+        aria-expanded={open}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--st-bg-secondary)] text-[var(--st-orange)]">
+            {icon}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-[var(--st-text)]">{title}</p>
+            {subtitle && (
+              <p className="truncate text-xs text-[var(--st-text-secondary)]">{subtitle}</p>
+            )}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {badge}
+          <ChevronDown
+            className={`h-4 w-4 text-[var(--st-text-secondary)] transition-transform ${
+              open ? "rotate-180" : ""
+            }`}
+          />
+        </div>
+      </button>
+      {open && (
+        <CardContent className="space-y-3 border-t border-[var(--st-border)] pt-4">
+          {children}
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
 export default function NewDPRPage() {
   const router = useRouter();
   const { data: session } = useSession();
   const { toast } = useToast();
-  const isMobile = useIsMobile();
 
   const {
     projects,
     sites,
     boqItems,
+    staff,
     dprs,
     attendances,
     lastSelectedSiteId,
     cloudSyncedAt,
     setLastSelectedSiteId,
+    setProjectBOQItems,
     setDprDraft,
     addDPR,
     addAttendance,
     updateSite,
   } = useWorkspaceStore();
 
-  const [mobileStep, setMobileStep] = React.useState(0);
+  const [activeStep, setActiveStep] = React.useState(0);
   const [saving, setSaving] = React.useState(false);
+  const [uploadingPhotos, setUploadingPhotos] = React.useState(false);
   const [submittedSuccess, setSubmittedSuccess] = React.useState(false);
   const [draftReady, setDraftReady] = React.useState(false);
   const [resumedDraft, setResumedDraft] = React.useState(false);
+  const [lastAutosavedAt, setLastAutosavedAt] = React.useState("");
   const lastRestoredAtRef = React.useRef("");
-  const touchStartXRef = React.useRef<number | null>(null);
+
+  const cameraCaptureRef = React.useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = React.useRef<HTMLInputElement | null>(null);
+  const replacePhotoInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [replacingPhotoId, setReplacingPhotoId] = React.useState<string | null>(null);
 
   const isOnline = React.useSyncExternalStore(
     subscribeOnline,
@@ -220,17 +298,47 @@ export default function NewDPRPage() {
     () => true
   );
 
-  // Combined site selection (remembers last site)
-  const [siteId, setSiteId] = React.useState("");
-  const activeSiteId = siteId || lastSelectedSiteId || sites[0]?.id || "";
+  // Site selection (searchable + supports ?siteId= query parameter)
+  const [siteSearch, setSiteSearch] = React.useState("");
+  const [siteId, setSiteId] = React.useState(() => {
+    if (typeof window === "undefined") return "";
+    return new URLSearchParams(window.location.search).get("siteId") || "";
+  });
+
+  const activeSiteId =
+    (siteId && sites.some((s) => s.id === siteId) ? siteId : "") ||
+    lastSelectedSiteId ||
+    sites[0]?.id ||
+    "";
   const activeSite = sites.find((s) => s.id === activeSiteId);
+  const activeProject = projects.find((p) => p.id === activeSite?.projectId) || projects[0];
   const activeProjectId = activeSite?.projectId || projects[0]?.id || "";
   const authorName = session?.user?.name || "Site Engineer";
 
-  // Date defaults to today; backdating moved to header overflow menu
+  const filteredSites = React.useMemo(() => {
+    const q = siteSearch.trim().toLowerCase();
+    if (!q) return sites;
+    return sites.filter((s) => {
+      const p = projects.find((pr) => pr.id === s.projectId);
+      return (
+        s.name.toLowerCase().includes(q) ||
+        s.code.toLowerCase().includes(q) ||
+        (s.district || "").toLowerCase().includes(q) ||
+        (p?.name || "").toLowerCase().includes(q)
+      );
+    });
+  }, [sites, projects, siteSearch]);
+
+  const siteContractorNames = React.useMemo(() => {
+    const names = staff
+      .filter((st) => st.siteId === activeSiteId && st.organisationType === "CONTRACTOR")
+      .map((st) => st.organisation)
+      .filter(Boolean);
+    return Array.from(new Set(names));
+  }, [staff, activeSiteId]);
+
   const [todayStr] = React.useState(() => new Date().toISOString().split("T")[0]);
   const [date, setDate] = React.useState(todayStr);
-  const [showBackdate, setShowBackdate] = React.useState(false);
 
   // Automatic GPS Check-In tracking + fallback
   const alreadyCheckedInToday = attendances.some(
@@ -279,7 +387,6 @@ export default function NewDPRPage() {
     return map;
   }, [previousSiteDpr]);
 
-  // Likely today activities first (worked yesterday or active incomplete)
   const orderedBoqItems = React.useMemo(() => {
     return [...siteProjectBoq].sort((a, b) => {
       const aYest = yesterdayQtyByBoq[a.id] ? 1 : 0;
@@ -289,10 +396,17 @@ export default function NewDPRPage() {
   }, [siteProjectBoq, yesterdayQtyByBoq]);
 
   const [selectedBoqQty, setSelectedBoqQty] = React.useState<Record<string, number>>({});
+  const [boqRemarks, setBoqRemarks] = React.useState<Record<string, string>>({});
   const [otherExtraWork, setOtherExtraWork] = React.useState("");
   const [showOtherWork, setShowOtherWork] = React.useState(false);
 
-  // Per-site trades & equipment (CR Section 3 #3 & #4)
+  // Quick-add BOQ activity inline in Step 2
+  const [showQuickAddBoq, setShowQuickAddBoq] = React.useState(false);
+  const [quickBoqDesc, setQuickBoqDesc] = React.useState("");
+  const [quickBoqUnit, setQuickBoqUnit] = React.useState("Cum");
+  const [quickBoqQty, setQuickBoqQty] = React.useState("");
+
+  // Per-site trades & equipment
   const siteTrades = React.useMemo(
     () =>
       activeSite?.trades && activeSite.trades.length > 0
@@ -308,7 +422,6 @@ export default function NewDPRPage() {
     [activeSite]
   );
 
-  // Pre-applied yesterday's manpower & equipment defaults (derived cleanly per site)
   const [customManpowerBySite, setCustomManpowerBySite] = React.useState<
     Record<string, Record<string, number>>
   >({});
@@ -381,16 +494,16 @@ export default function NewDPRPage() {
     }));
   };
 
-  // Collapsed section states (CR Section 3 #1: collapse by default)
+  // Expandable card states
   const [openManpower, setOpenManpower] = React.useState(false);
   const [openEquipment, setOpenEquipment] = React.useState(false);
+  const [openSafety, setOpenSafety] = React.useState(true);
   const [openMaterials, setOpenMaterials] = React.useState(false);
   const [openHindrances, setOpenHindrances] = React.useState(false);
-
-  // On-demand sections (CR Section 3 #2: Quality tests, instructions, tomorrow plan only on + Add)
-  const [showQualitySection, setShowQualitySection] = React.useState(false);
-  const [showInstructionsInput, setShowInstructionsInput] = React.useState(false);
-  const [showTomorrowInput, setShowTomorrowInput] = React.useState(false);
+  const [openSiteNotes, setOpenSiteNotes] = React.useState(true);
+  const [openQuality, setOpenQuality] = React.useState(false);
+  const [openInstructions, setOpenInstructions] = React.useState(false);
+  const [openTomorrow, setOpenTomorrow] = React.useState(false);
 
   // Materials, Quality, Hindrances, Safety
   const [materials, setMaterials] = React.useState<DPRMaterialEntry[]>([]);
@@ -409,7 +522,7 @@ export default function NewDPRPage() {
     incidentOccurred: false,
   });
 
-  // Photos & auto-tag to last edited BOQ activity (CR Section 3 #7 & 4 #6)
+  // Photos & auto-tag to last edited BOQ activity
   const [cameraOpen, setCameraOpen] = React.useState(false);
   const [photoTagBoqId, setPhotoTagBoqId] = React.useState("");
   const [photoStage, setPhotoStage] = React.useState<"BEFORE" | "DURING" | "AFTER">(
@@ -421,11 +534,11 @@ export default function NewDPRPage() {
   const [notes, setNotes] = React.useState("");
   const [planForTomorrow, setPlanForTomorrow] = React.useState("");
 
-  // Non-blocking warning dialog (CR Section 4 #7)
+  // Non-blocking warning dialog & discard confirm
   const [warningModalOpen, setWarningModalOpen] = React.useState(false);
   const [missingWarnings, setMissingWarnings] = React.useState<string[]>([]);
 
-  // Automatic GPS Check-In on open (CR Section 3 #9)
+  // Automatic GPS Check-In on open
   const performGpsCheckIn = React.useCallback(
     async (silent = false) => {
       if (!activeSite) return;
@@ -497,7 +610,7 @@ export default function NewDPRPage() {
     performGpsCheckIn(true);
   }, [activeSite, date, alreadyCheckedInToday, performGpsCheckIn]);
 
-  // Smart default weather from site coordinates when online (CR Section 4 #5)
+  // Smart default weather from site coordinates when online
   React.useEffect(() => {
     if (!draftReady || weatherManuallySet || !isOnline || !activeSite) return;
     const lat = activeSite.latitude || 33.6844;
@@ -565,6 +678,9 @@ export default function NewDPRPage() {
           if (d.selectedBoqQty && typeof d.selectedBoqQty === "object") {
             setSelectedBoqQty(d.selectedBoqQty as Record<string, number>);
           }
+          if (d.boqRemarks && typeof d.boqRemarks === "object") {
+            setBoqRemarks(d.boqRemarks as Record<string, string>);
+          }
           if (typeof d.otherExtraWork === "string") setOtherExtraWork(d.otherExtraWork);
           if (d.customManpowerBySite && typeof d.customManpowerBySite === "object") {
             setCustomManpowerBySite(
@@ -582,10 +698,15 @@ export default function NewDPRPage() {
           if (Array.isArray(d.materials)) setMaterials(d.materials as DPRMaterialEntry[]);
           if (Array.isArray(d.qualityChecks)) {
             setQualityChecks(d.qualityChecks as DPRQualityEntry[]);
+            if ((d.qualityChecks as DPRQualityEntry[]).length > 0) setOpenQuality(true);
           }
-          if (typeof d.instructions === "string") setInstructions(d.instructions);
+          if (typeof d.instructions === "string") {
+            setInstructions(d.instructions);
+            if (d.instructions.trim()) setOpenInstructions(true);
+          }
           if (Array.isArray(d.hindrances)) {
             setHindrances(d.hindrances as DPRHindranceEntry[]);
+            if ((d.hindrances as DPRHindranceEntry[]).length > 0) setOpenHindrances(true);
           }
           if (d.safety && typeof d.safety === "object") {
             setSafety(
@@ -608,16 +729,10 @@ export default function NewDPRPage() {
           if (typeof d.notes === "string") setNotes(d.notes);
           if (typeof d.planForTomorrow === "string") {
             setPlanForTomorrow(d.planForTomorrow);
+            if (d.planForTomorrow.trim()) setOpenTomorrow(true);
           }
-          if (typeof d.mobileStep === "number") setMobileStep(d.mobileStep);
-          if (typeof d.showQualitySection === "boolean") {
-            setShowQualitySection(d.showQualitySection);
-          }
-          if (typeof d.showInstructionsInput === "boolean") {
-            setShowInstructionsInput(d.showInstructionsInput);
-          }
-          if (typeof d.showTomorrowInput === "boolean") {
-            setShowTomorrowInput(d.showTomorrowInput);
+          if (typeof d.mobileStep === "number" && d.mobileStep >= 0 && d.mobileStep <= 3) {
+            setActiveStep(d.mobileStep);
           }
           if (typeof d.showOtherWork === "boolean") setShowOtherWork(d.showOtherWork);
           if (hasData) setResumedDraft(true);
@@ -641,6 +756,7 @@ export default function NewDPRPage() {
       workStopped,
       hoursLost,
       selectedBoqQty,
+      boqRemarks,
       otherExtraWork,
       customManpowerBySite,
       customEquipmentBySite,
@@ -654,10 +770,7 @@ export default function NewDPRPage() {
       photoStage,
       notes,
       planForTomorrow,
-      mobileStep,
-      showQualitySection,
-      showInstructionsInput,
-      showTomorrowInput,
+      mobileStep: activeStep,
       showOtherWork,
       updatedAt: new Date().toISOString(),
     }),
@@ -669,6 +782,7 @@ export default function NewDPRPage() {
       workStopped,
       hoursLost,
       selectedBoqQty,
+      boqRemarks,
       otherExtraWork,
       customManpowerBySite,
       customEquipmentBySite,
@@ -682,23 +796,26 @@ export default function NewDPRPage() {
       photoStage,
       notes,
       planForTomorrow,
-      mobileStep,
-      showQualitySection,
-      showInstructionsInput,
-      showTomorrowInput,
+      activeStep,
       showOtherWork,
     ]
   );
 
-  // Autosave full visit draft (including photos) continuously until Submit DPR
+  // Autosave continuously until Submit DPR
   React.useEffect(() => {
     if (!draftReady) return;
+    let active = true;
     const snapshot = buildDraftSnapshot();
-    saveActiveDprDraft(snapshot);
+    saveActiveDprDraft(snapshot).then(() => {
+      if (active) {
+        setLastAutosavedAt(
+          new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        );
+      }
+    });
     try {
       setDprDraft({
         ...snapshot,
-        // Keep photos metadata in Zustand; keep large offline data URLs out of localStorage if huge
         photos: snapshot.photos.map((p) => ({
           ...p,
           url: p.url.startsWith("data:") && p.url.length > 900000 ? "" : p.url,
@@ -708,13 +825,70 @@ export default function NewDPRPage() {
     } catch {
       // IndexedDB holds the full snapshot even if localStorage quota is tight
     }
+    return () => {
+      active = false;
+    };
   }, [draftReady, buildDraftSnapshot, setDprDraft]);
+
+  // Unsaved-change browser protection
+  const activeBoqCount = Object.values(selectedBoqQty).filter((q) => q > 0).length;
+  const hasUnsavedContent =
+    activeBoqCount > 0 ||
+    photos.length > 0 ||
+    Boolean(notes.trim()) ||
+    materials.length > 0 ||
+    hindrances.length > 0;
+
+  React.useEffect(() => {
+    if (!hasUnsavedContent || submittedSuccess) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedContent, submittedSuccess]);
 
   const updateBoqQty = (boqId: string, nextVal: number) => {
     hapticTap();
     setSelectedBoqQty((prev) => ({ ...prev, [boqId]: Math.max(0, nextVal) }));
-    // Auto-tag upcoming photos to the activity just edited (CR 4 #6)
     setPhotoTagBoqId(boqId);
+  };
+
+  const handleQuickAddBoq = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeProjectId || !quickBoqDesc.trim()) {
+      toast({ type: "error", title: "Enter an activity description" });
+      return;
+    }
+    const existing = boqItems.filter((b) => b.projectId === activeProjectId);
+    const nextItemNo = `${existing.length + 1}.1`;
+    const qtyNum = parseFloat(quickBoqQty) || 100;
+    setProjectBOQItems(activeProjectId, [
+      ...existing.map((b) => ({
+        itemNo: b.itemNo,
+        description: b.description,
+        section: b.section,
+        unit: b.unit,
+        boqQty: b.boqQty,
+        rate: b.rate,
+        amount: b.amount,
+      })),
+      {
+        itemNo: nextItemNo,
+        description: quickBoqDesc.trim(),
+        section: "Site Activity",
+        unit: quickBoqUnit.trim() || "LS",
+        boqQty: qtyNum,
+        rate: 0,
+        amount: 0,
+      },
+    ]);
+    void flushWorkspaceSync();
+    setQuickBoqDesc("");
+    setQuickBoqQty("");
+    setShowQuickAddBoq(false);
+    toast({ type: "success", title: "Work activity added to BOQ" });
   };
 
   const applySameWorkAsYesterday = () => {
@@ -778,12 +952,12 @@ export default function NewDPRPage() {
     setHindrances((prev) => {
       const exists = prev.find((h) => h.category === category);
       if (exists) return prev.filter((h) => h.category !== category);
-      return [...prev, { category, hoursLost: 1 }];
+      return [...prev, { category, hoursLost: 1, notes: "" }];
     });
   };
 
-  const onDropPhotos = React.useCallback(
-    async (files: File[]) => {
+  const processPhotoFile = React.useCallback(
+    async (f: File, idx: number, existingId?: string): Promise<WorkspacePhoto> => {
       let gpsText = "GPS Stamped";
       if ("geolocation" in navigator) {
         navigator.geolocation.getCurrentPosition(
@@ -796,79 +970,114 @@ export default function NewDPRPage() {
       }
 
       const taggedBoq = siteProjectBoq.find((b) => b.id === photoTagBoqId);
+      const compressed = await compressPhotoFile(f);
+      const localDataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(compressed);
+      });
 
-      const processed: WorkspacePhoto[] = await Promise.all(
-        files.map(async (f, idx) => {
-          const compressed = await compressPhotoFile(f);
-          // Always generate a guaranteed offline-safe compressed data URL first
-          const localDataUrl = await new Promise<string>((resolve) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result || ""));
-            reader.onerror = () => resolve("");
-            reader.readAsDataURL(compressed);
-          });
-
-          let finalUrl = localDataUrl;
-          if (navigator.onLine) {
-            try {
-              const fd = new FormData();
-              fd.append("file", new File([compressed], f.name, { type: "image/jpeg" }));
-              fd.append("siteId", activeSiteId || "general");
-              const res = await fetch("/api/upload", { method: "POST", body: fd });
-              if (res.ok) {
-                const json = await res.json();
-                // Only replace local preview if Supabase stored it and returned a working URL or proxy
-                if (
-                  json.data?.storage === "supabase" &&
-                  typeof json.data?.url === "string" &&
-                  (json.data.url.startsWith("https://") ||
-                    json.data.url.startsWith("/api/upload/file"))
-                ) {
-                  finalUrl = json.data.url;
-                }
-              }
-            } catch {
-              // Keep localDataUrl fallback
+      let finalUrl = localDataUrl;
+      if (navigator.onLine) {
+        try {
+          const fd = new FormData();
+          fd.append("file", new File([compressed], f.name, { type: "image/jpeg" }));
+          fd.append("siteId", activeSiteId || "general");
+          const res = await fetch("/api/upload", { method: "POST", body: fd });
+          if (res.ok) {
+            const json = await res.json();
+            if (
+              json.data?.storage === "supabase" &&
+              typeof json.data?.url === "string" &&
+              (json.data.url.startsWith("https://") ||
+                json.data.url.startsWith("/api/upload/file"))
+            ) {
+              finalUrl = json.data.url;
             }
           }
+        } catch {
+          // Keep localDataUrl fallback
+        }
+      }
 
-          return {
-            id: `ph-${Date.now()}-${idx}`,
-            projectId: activeProjectId,
-            siteId: activeSiteId,
-            boqItemId: taggedBoq?.id,
-            workItemLabel: taggedBoq
-              ? `${taggedBoq.itemNo} ${taggedBoq.description}`
-              : "General Site Work",
-            stage: photoStage,
-            name: f.name,
-            url: finalUrl,
-            sizeKb: Math.round(compressed.size / 1024),
-            gps: gpsText,
-            takenAt: new Date().toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-            date,
-          };
-        })
-      );
-
-      hapticSuccess();
-      setPhotos((prev) => [...prev, ...processed]);
-      setTimeout(() => {
-        void flushWorkspaceSync();
-      }, 200);
-      toast({
-        type: "success",
-        title: "Saved to visit & backed up",
-        description: `${processed.length} photo(s) tagged (${photoStage}).`,
-      });
+      return {
+        id: existingId || `ph-${Date.now()}-${idx}`,
+        projectId: activeProjectId,
+        siteId: activeSiteId,
+        boqItemId: taggedBoq?.id,
+        workItemLabel: taggedBoq
+          ? `${taggedBoq.itemNo} ${taggedBoq.description}`
+          : "General Site Work",
+        stage: photoStage,
+        name: f.name,
+        url: finalUrl,
+        sizeKb: Math.round(compressed.size / 1024),
+        gps: gpsText,
+        takenAt: new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+        date,
+      };
     },
-    [toast, activeSiteId, activeProjectId, siteProjectBoq, photoTagBoqId, photoStage, date]
+    [activeProjectId, activeSiteId, siteProjectBoq, photoTagBoqId, photoStage, date]
   );
 
-  // Computed totals for collapsed summary lines
+  const onDropPhotos = React.useCallback(
+    async (files: File[]) => {
+      if (files.length === 0) return;
+      setUploadingPhotos(true);
+      try {
+        const processed = await Promise.all(
+          files.map((f, idx) => processPhotoFile(f, idx))
+        );
+        hapticSuccess();
+        setPhotos((prev) => [...prev, ...processed]);
+        setTimeout(() => {
+          void flushWorkspaceSync();
+        }, 200);
+        toast({
+          type: "success",
+          title: "Saved to visit & backed up",
+          description: `${processed.length} photo(s) attached (${photoStage}).`,
+        });
+      } finally {
+        setUploadingPhotos(false);
+      }
+    },
+    [processPhotoFile, photoStage, toast]
+  );
+
+  const handleReplacePhotoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const targetId = replacingPhotoId;
+    e.target.value = "";
+    setReplacingPhotoId(null);
+    if (!file || !targetId) return;
+    setUploadingPhotos(true);
+    try {
+      const replacement = await processPhotoFile(file, 0, targetId);
+      setPhotos((prev) =>
+        prev.map((p) =>
+          p.id === targetId
+            ? {
+                ...replacement,
+                boqItemId: p.boqItemId,
+                workItemLabel: p.workItemLabel,
+                stage: p.stage,
+              }
+            : p
+        )
+      );
+      void flushWorkspaceSync();
+      toast({ type: "success", title: "Photograph replaced" });
+    } finally {
+      setUploadingPhotos(false);
+    }
+  };
+
+  // Computed totals
   const manpowerTotal = Object.values(manpowerCounts).reduce((s, n) => s + n, 0);
   const equipmentTotals = Object.values(equipmentGrid).reduce(
     (acc, row) => ({
@@ -879,11 +1088,20 @@ export default function NewDPRPage() {
     { working: 0, idle: 0, breakdown: 0 }
   );
 
+  // Step completion indicators
+  const stepCompleted = [
+    Boolean(activeSiteId && date),
+    activeBoqCount > 0 || Boolean(otherExtraWork.trim()) || workStopped,
+    photos.length > 0,
+    Boolean(notes.trim() || materials.length > 0 || hindrances.length > 0 || qualityChecks.length > 0),
+  ];
+
   const handleClearVisitDraft = async () => {
     hapticTap();
     await clearActiveDprDraft();
     setDprDraft(null);
     setSelectedBoqQty({});
+    setBoqRemarks({});
     setOtherExtraWork("");
     setCustomManpowerBySite({});
     setCustomEquipmentBySite({});
@@ -898,11 +1116,8 @@ export default function NewDPRPage() {
     setWorkStopped(false);
     setHoursLost(0);
     setWeatherManuallySet(false);
-    setShowQualitySection(false);
-    setShowInstructionsInput(false);
-    setShowTomorrowInput(false);
     setShowOtherWork(false);
-    setMobileStep(0);
+    setActiveStep(0);
     setResumedDraft(false);
     await flushWorkspaceSync();
     toast({ type: "info", title: "Cleared in-progress visit form" });
@@ -910,11 +1125,11 @@ export default function NewDPRPage() {
 
   const performSave = async (submit: boolean) => {
     if (!activeSiteId) {
+      setActiveStep(0);
       toast({ type: "error", title: "Please add or select a Site first" });
       return;
     }
 
-    // Clicking "Draft" saves the ongoing visit locally without submitting or wiping form data
     if (!submit) {
       setSaving(true);
       try {
@@ -936,11 +1151,11 @@ export default function NewDPRPage() {
         await flushWorkspaceSync();
         toast({
           type: "success",
-          title: "Visit saved & synced to your account",
+          title: "Draft saved & synced to your account",
           description:
-            "All photos & progress stay stored here until you click Submit DPR.",
+            "All photos & progress stay stored until you click Submit DPR.",
         });
-        router.push("/dashboard");
+        router.push("/dprs");
       } finally {
         setSaving(false);
       }
@@ -964,6 +1179,7 @@ export default function NewDPRPage() {
           todayQty: today,
           newCumulativeQty: cum,
           derivedPercent: Math.round(pct * 10) / 10,
+          notes: boqRemarks[item.id]?.trim() || undefined,
         };
       });
 
@@ -1043,16 +1259,16 @@ export default function NewDPRPage() {
 
       setSubmittedSuccess(true);
       setTimeout(() => {
-        router.push("/dashboard");
+        router.push("/dprs");
       }, 900);
     } finally {
       setSaving(false);
     }
   };
 
-  // Check for missing photos / work before final submit (non-blocking warning, CR 4 #7)
   const handleAttemptSubmit = () => {
     if (!activeSiteId) {
+      setActiveStep(0);
       toast({ type: "error", title: "Please add or select a Site first" });
       return;
     }
@@ -1083,74 +1299,179 @@ export default function NewDPRPage() {
     performSave(true);
   };
 
-  // --- REUSABLE STEP SECTIONS ---
-  const renderSiteWeatherSection = () => (
-    <Card className="st-animate-in">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-base">1. Site, Auto Check-In &amp; Weather</CardTitle>
-          {alreadyCheckedInToday ? (
-            <Badge variant="success" className="gap-1">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Checked In
-            </Badge>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              loading={checkingIn}
-              disabled={!activeSiteId}
-              onClick={() => performGpsCheckIn(false)}
-            >
-              <Navigation className="h-3.5 w-3.5 text-orange-600" />
-              Check In GPS
-            </Button>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <Select
-          label="Site *"
-          value={activeSiteId}
-          onChange={(e) => {
-            hapticTap();
-            setSiteId(e.target.value);
-            setLastSelectedSiteId(e.target.value);
-          }}
-          options={
-            sites.length > 0
-              ? sites.map((s) => {
-                  const p = projects.find((pr) => pr.id === s.projectId);
-                  return {
-                    value: s.id,
-                    label: p ? `${s.name} (${p.code})` : s.name,
-                  };
-                })
-              : [{ value: "", label: "Add a site under Manage → Sites" }]
-          }
-        />
-
-        {showBackdate && (
-          <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-3">
-            <Input
-              label="Backdated Report Date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
-        )}
-
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-sm font-medium text-gray-700">Weather Today</p>
-            {weatherAutoLabel && (
-              <span className="text-[11px] font-medium text-emerald-700">
-                {weatherAutoLabel} · Tap to change
-              </span>
+  // ── STEP 1: SITE & DAILY DETAILS ──────────────────────────────────────────
+  const renderStep1 = () => (
+    <div className="st-animate-in space-y-4">
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <MapPin className="h-4 w-4 text-[var(--st-orange)]" />
+                Site &amp; Project Identification
+              </CardTitle>
+              <p className="mt-0.5 text-xs text-[var(--st-text-secondary)]">
+                Required fields marked with * · Site details populate automatically
+              </p>
+            </div>
+            {alreadyCheckedInToday ? (
+              <Badge variant="success" className="gap-1">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                GPS Checked In
+              </Badge>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={checkingIn}
+                disabled={!activeSiteId}
+                onClick={() => performGpsCheckIn(false)}
+              >
+                <Navigation className="h-3.5 w-3.5 text-[var(--st-orange)]" />
+                Check In GPS
+              </Button>
             )}
           </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {sites.length > 4 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--st-text-secondary)]" />
+              <input
+                type="search"
+                value={siteSearch}
+                onChange={(e) => setSiteSearch(e.target.value)}
+                placeholder="Search site by name, code, or district..."
+                className="h-10 w-full rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] pl-9 pr-3 text-sm text-[var(--st-text)] placeholder:text-[var(--st-text-secondary)] focus:border-[var(--st-orange)] focus:outline-none"
+              />
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select
+              label="Site *"
+              value={activeSiteId}
+              onChange={(e) => {
+                hapticTap();
+                setSiteId(e.target.value);
+                setLastSelectedSiteId(e.target.value);
+              }}
+              options={
+                filteredSites.length > 0
+                  ? filteredSites.map((s) => {
+                      const p = projects.find((pr) => pr.id === s.projectId);
+                      return {
+                        value: s.id,
+                        label: p ? `${s.name} (${p.code})` : s.name,
+                      };
+                    })
+                  : [{ value: "", label: "Add a site under Manage → Sites" }]
+              }
+            />
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label htmlFor="dpr-report-date" className="text-[13px] font-semibold text-[var(--st-text)]">
+                  Reporting Date *
+                </label>
+                {date !== todayStr && (
+                  <button
+                    type="button"
+                    onClick={() => setDate(todayStr)}
+                    className="text-xs font-semibold text-[var(--st-orange)] hover:underline"
+                  >
+                    Reset to Today
+                  </button>
+                )}
+              </div>
+              <input
+                id="dpr-report-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="flex h-11 w-full rounded-xl border border-[var(--st-border)] bg-[var(--st-surface)] px-3.5 text-base text-[var(--st-text)] focus:border-[var(--st-orange)] focus:outline-none focus:ring-2 focus:ring-[var(--st-orange)]/25 sm:text-sm"
+              />
+            </div>
+          </div>
+
+          {/* Prepopulated Site & Project Metadata */}
+          {activeSite ? (
+            <div className="grid gap-2.5 rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] p-3.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--st-text-secondary)]">
+                  Project
+                </span>
+                <p className="mt-0.5 font-semibold text-[var(--st-text)]">
+                  {activeProject ? `${activeProject.name} (${activeProject.code})` : "—"}
+                </p>
+              </div>
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--st-text-secondary)]">
+                  Site / Building ID
+                </span>
+                <p className="mt-0.5 font-semibold text-[var(--st-text)]">
+                  {activeSite.code}
+                  {activeSite.district ? ` · ${activeSite.district}` : ""}
+                </p>
+              </div>
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--st-text-secondary)]">
+                  Client / Contractor
+                </span>
+                <p className="mt-0.5 font-semibold text-[var(--st-text)]">
+                  {siteContractorNames.length > 0
+                    ? siteContractorNames.join(", ")
+                    : activeProject?.client || "Not specified"}
+                </p>
+              </div>
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--st-text-secondary)]">
+                  Reporting Engineer
+                </span>
+                <p className="mt-0.5 font-semibold text-[var(--st-text)]">{authorName}</p>
+              </div>
+              {activeSite.scopeOfWork && (
+                <div className="sm:col-span-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--st-text-secondary)]">
+                    Scope of Work
+                  </span>
+                  <p className="mt-0.5 line-clamp-2 text-[var(--st-text)]">
+                    {activeSite.scopeOfWork}
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--st-warning)] bg-[var(--st-warning-soft)] p-3.5 text-xs">
+              <div className="flex items-center gap-2 text-[var(--st-text)]">
+                <Building2 className="h-4 w-4 shrink-0 text-[var(--st-warning)]" />
+                <span>Add a site first to log a Daily Progress Report.</span>
+              </div>
+              <Link href="/sites">
+                <Button size="sm" variant="outline">
+                  Add Site
+                </Button>
+              </Link>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Weather & Work Stoppage Card */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Sun className="h-4 w-4 text-[var(--st-orange)]" />
+              Weather &amp; Site Conditions
+            </CardTitle>
+            {weatherAutoLabel && (
+              <Badge variant="success">{weatherAutoLabel}</Badge>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
           <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
             {WEATHER_BUTTONS.map((w) => {
               const Icon = w.icon;
@@ -1165,781 +1486,1248 @@ export default function NewDPRPage() {
                     setWeatherManuallySet(true);
                     setWeatherAutoLabel("");
                   }}
-                  className={`flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-xl border p-1.5 text-[11px] font-semibold transition-all ${
+                  className={`flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-xl border p-1.5 text-[11px] font-semibold transition-all ${
                     active
-                      ? "border-orange-600 bg-orange-600 text-white shadow-sm"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-orange-50"
+                      ? "border-[var(--st-orange)] bg-[var(--st-orange)] text-white shadow-sm"
+                      : "border-[var(--st-border)] bg-[var(--st-bg-secondary)] text-[var(--st-text)] hover:border-[var(--st-orange)]"
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
                   <span>{w.shortLabel}</span>
                 </button>
               );
             })}
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <div>
-            <p className="text-sm font-semibold text-slate-900">Work stopped today?</p>
-            <p className="text-xs text-slate-500">Logged automatically for EOT records</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] p-3">
+            <div>
+              <p className="text-sm font-semibold text-[var(--st-text)]">
+                Work stopped today?
+              </p>
+              <p className="text-xs text-[var(--st-text-secondary)]">
+                Logged automatically for EOT delay records
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setWorkStopped(false);
+                }}
+                className={`min-h-[42px] rounded-xl px-4 text-sm font-semibold transition-colors ${
+                  !workStopped
+                    ? "bg-[var(--st-success)] text-white"
+                    : "border border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text)]"
+                }`}
+              >
+                No
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setWorkStopped(true);
+                  if (hoursLost === 0) setHoursLost(2);
+                }}
+                className={`min-h-[42px] rounded-xl px-4 text-sm font-semibold transition-colors ${
+                  workStopped
+                    ? "bg-[var(--st-danger)] text-white"
+                    : "border border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text)]"
+                }`}
+              >
+                Yes
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                hapticTap();
-                setWorkStopped(false);
-              }}
-              className={`min-h-[48px] rounded-xl px-5 text-sm font-semibold ${
-                !workStopped
-                  ? "bg-emerald-600 text-white"
-                  : "border border-slate-300 bg-white text-slate-700"
-              }`}
-            >
-              No
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                hapticTap();
-                setWorkStopped(true);
-                if (hoursLost === 0) setHoursLost(2);
-              }}
-              className={`min-h-[48px] rounded-xl px-5 text-sm font-semibold ${
-                workStopped
-                  ? "bg-red-600 text-white"
-                  : "border border-slate-300 bg-white text-slate-700"
-              }`}
-            >
-              Yes
-            </button>
-          </div>
-        </div>
 
-        {workStopped && (
-          <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-3">
-            <span className="text-sm font-semibold text-red-900">Hours lost:</span>
-            <Stepper value={hoursLost} onChange={setHoursLost} min={0.5} step={0.5} />
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
+          {workStopped && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--st-danger)]/40 bg-[var(--st-danger-soft)] p-3">
+              <span className="text-sm font-semibold text-[var(--st-danger)]">
+                Hours lost today:
+              </span>
+              <Stepper value={hoursLost} onChange={setHoursLost} min={0.5} step={0.5} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
-  const renderBoqWorkSection = () => (
-    <Card className="st-animate-in">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
-        <CardTitle className="text-base">2. Work Done Today (BOQ Tap Cards)</CardTitle>
-        {previousSiteDpr?.workEntries && previousSiteDpr.workEntries.length > 0 && (
+      {/* Site Personnel (Manpower) & Plant (Equipment) */}
+      <ExpandableSection
+        title={`Site Personnel · ${manpowerTotal} workers`}
+        subtitle={
+          manpowerCopiedBanner
+            ? `${siteTrades.length} site trades · Copied from yesterday`
+            : `${siteTrades.length} site trades · Tap to edit counts`
+        }
+        icon={<Users className="h-4 w-4" />}
+        badge={
+          <Badge variant={manpowerTotal > 0 ? "success" : "secondary"}>
+            {manpowerTotal}
+          </Badge>
+        }
+        open={openManpower}
+        onToggle={() => setOpenManpower((v) => !v)}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={applySameWorkAsYesterday}
+            onClick={applyCopyYesterdayManpower}
           >
-            <Copy className="h-3.5 w-3.5 text-orange-600" />
+            <Copy className="h-3.5 w-3.5 text-[var(--st-orange)]" />
             Same as yesterday
           </Button>
-        )}
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {orderedBoqItems.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-orange-300 bg-orange-50/40 p-4 text-sm text-slate-700">
-            <p className="font-semibold text-slate-900">No BOQ activities for this project yet.</p>
-            <p className="mt-1 text-xs text-slate-600">
-              Add BOQ items under{" "}
-              <Link href="/boq" className="font-semibold text-orange-600 underline">
-                Manage → BOQ &amp; WBS
-              </Link>{" "}
-              so site engineers tap quantities instead of typing.
-            </p>
-          </div>
-        ) : (
-          orderedBoqItems.map((item) => {
-            const prevQty = previousQtyByBoq[item.id] || 0;
-            const yestQty = yesterdayQtyByBoq[item.id] || 0;
-            const todayQty = selectedBoqQty[item.id] || 0;
-            const newCum = prevQty + todayQty;
-            const derivedPct =
-              item.boqQty > 0
-                ? Math.min(100, Math.round((newCum / item.boqQty) * 1000) / 10)
-                : 0;
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowAddTrade((v) => !v)}
+          >
+            <Plus className="h-3.5 w-3.5 text-[var(--st-orange)]" />
+            Add trade
+          </Button>
+        </div>
 
+        {showAddTrade && (
+          <div className="flex gap-2 rounded-xl border border-[var(--st-orange)]/30 bg-[var(--st-orange-soft)] p-2.5">
+            <Input
+              placeholder="New trade name..."
+              value={newTradeInput}
+              onChange={(e) => setNewTradeInput(e.target.value)}
+            />
+            <Button type="button" onClick={handleAddSiteTrade}>
+              <Check className="h-4 w-4" />
+              Save
+            </Button>
+          </div>
+        )}
+
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {siteTrades.map((trade) => (
+            <div
+              key={trade}
+              className="flex items-center justify-between rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] px-3 py-2"
+            >
+              <span className="text-sm font-medium text-[var(--st-text)]">{trade}</span>
+              <Stepper
+                value={manpowerCounts[trade] || 0}
+                onChange={(val) => {
+                  setManpowerCounts((prev) => ({
+                    ...prev,
+                    [trade]: Math.round(val),
+                  }));
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      </ExpandableSection>
+
+      <ExpandableSection
+        title={`Site Equipment · ${equipmentTotals.working} working`}
+        subtitle={`${equipmentTotals.idle} idle · ${equipmentTotals.breakdown} breakdown`}
+        icon={<Wrench className="h-4 w-4" />}
+        badge={
+          <Badge variant={equipmentTotals.breakdown > 0 ? "destructive" : "secondary"}>
+            {equipmentTotals.working + equipmentTotals.idle + equipmentTotals.breakdown}
+          </Badge>
+        }
+        open={openEquipment}
+        onToggle={() => setOpenEquipment((v) => !v)}
+      >
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={applyCopyYesterdayEquipment}
+          >
+            <Copy className="h-3.5 w-3.5 text-[var(--st-orange)]" />
+            Same as yesterday
+          </Button>
+        </div>
+        <div className="space-y-2.5">
+          {siteEquipmentList.map((eq) => {
+            const counts = equipmentGrid[eq] || {
+              working: 0,
+              idle: 0,
+              breakdown: 0,
+            };
             return (
               <div
-                key={item.id}
-                className={`rounded-2xl border p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors ${
-                  todayQty > 0
-                    ? "border-[#EA580C] bg-orange-50/50"
-                    : "border-slate-200 bg-white"
-                }`}
+                key={eq}
+                className="flex flex-col gap-2 rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] p-3 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-md bg-orange-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-orange-800">
-                        {item.itemNo}
+                <span className="text-sm font-semibold text-[var(--st-text)]">{eq}</span>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  {(["working", "idle", "breakdown"] as const).map((field) => (
+                    <div key={field} className="flex flex-col items-center gap-1">
+                      <span className="capitalize text-[var(--st-text-secondary)]">
+                        {field}
                       </span>
-                      <span className="text-xs text-slate-500">{item.section}</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            hapticTap();
+                            setEquipmentGrid((prev) => ({
+                              ...prev,
+                              [eq]: {
+                                ...(prev[eq] || { working: 0, idle: 0, breakdown: 0 }),
+                                [field]: Math.max(0, (prev[eq]?.[field] || 0) - 1),
+                              },
+                            }));
+                          }}
+                          className="flex h-10 w-8 items-center justify-center rounded-lg border border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text)]"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="w-5 text-center font-bold tabular-nums text-[var(--st-text)]">
+                          {counts[field]}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            hapticTap();
+                            setEquipmentGrid((prev) => ({
+                              ...prev,
+                              [eq]: {
+                                ...(prev[eq] || { working: 0, idle: 0, breakdown: 0 }),
+                                [field]: (prev[eq]?.[field] || 0) + 1,
+                              },
+                            }));
+                          }}
+                          className="flex h-10 w-8 items-center justify-center rounded-lg border border-[var(--st-orange)]/40 bg-[var(--st-orange-soft)] text-[var(--st-orange)]"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
-                    <p className="mt-1 font-bold text-slate-900">{item.description}</p>
-                    <p className="mt-0.5 text-xs text-slate-600 tabular-nums">
-                      yesterday {yestQty} {item.unit}, total{" "}
-                      <strong className="text-[#EA580C]">{derivedPct}%</strong> ({newCum}/
-                      {item.boqQty} {item.unit})
-                    </p>
-                  </div>
-                  <Badge variant={derivedPct >= 100 ? "success" : "default"} className="tabular-nums">
-                    {derivedPct}%
-                  </Badge>
-                </div>
-
-                {/* Big 48px quick quantity buttons + keypad stepper */}
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    {[1, 5, 10].map((inc) => (
-                      <button
-                        key={inc}
-                        type="button"
-                        onClick={() => updateBoqQty(item.id, todayQty + inc)}
-                        className="flex h-12 min-w-[48px] items-center justify-center rounded-xl border border-orange-300 bg-orange-50 px-3 text-sm font-bold text-orange-700 active:scale-95 active:bg-orange-100"
-                      >
-                        +{inc}
-                      </button>
-                    ))}
-                  </div>
-                  <Stepper
-                    value={todayQty}
-                    onChange={(val) => updateBoqQty(item.id, val)}
-                  />
+                  ))}
                 </div>
               </div>
             );
-          })
-        )}
-
-        {!showOtherWork ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowOtherWork(true)}
-            className="text-orange-700"
-          >
-            <Plus className="h-4 w-4" />
-            Add non-BOQ / extra work note
-          </Button>
-        ) : (
-          <VoiceTextarea
-            label="Extra / Non-BOQ Work"
-            rows={2}
-            placeholder="Optional non-BOQ activity..."
-            value={otherExtraWork}
-            onChange={setOtherExtraWork}
-          />
-        )}
-      </CardContent>
-    </Card>
+          })}
+        </div>
+      </ExpandableSection>
+    </div>
   );
 
-  const renderManpowerEquipmentSection = () => (
+  // ── STEP 2: WORK PROGRESS ─────────────────────────────────────────────────
+  const renderStep2 = () => (
     <div className="st-animate-in space-y-4">
-      {/* Collapsed Summary Card 1: Manpower */}
       <Card>
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            setOpenManpower((v) => !v);
-          }}
-          className="flex min-h-[60px] w-full items-center justify-between gap-3 p-4 text-left"
-        >
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
           <div>
-            <p className="text-sm font-bold text-slate-900">
-              Manpower: {manpowerTotal} workers
-              {manpowerCopiedBanner ? " (copied from yesterday)" : ""}
-            </p>
-            <p className="text-xs text-slate-500">
-              {siteTrades.length} site trades · Tap to edit counts
+            <CardTitle className="text-base">Work Progress (BOQ Activities)</CardTitle>
+            <p className="mt-0.5 text-xs text-[var(--st-text-secondary)]">
+              Enter actual daily quantities · Cumulative totals &amp; % update automatically
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Badge variant={manpowerTotal > 0 ? "success" : "secondary"}>
-              {manpowerTotal}
-            </Badge>
-            <ChevronDown
-              className={`h-5 w-5 text-slate-500 transition-transform ${
-                openManpower ? "rotate-180" : ""
-              }`}
-            />
-          </div>
-        </button>
-
-        {openManpower && (
-          <CardContent className="space-y-3 border-t border-slate-100 pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {previousSiteDpr?.workEntries && previousSiteDpr.workEntries.length > 0 && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={applyCopyYesterdayManpower}
+                onClick={applySameWorkAsYesterday}
               >
-                <Copy className="h-3.5 w-3.5 text-orange-600" />
+                <Copy className="h-3.5 w-3.5 text-[var(--st-orange)]" />
                 Same as yesterday
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowAddTrade((v) => !v)}
-              >
-                <Plus className="h-3.5 w-3.5 text-orange-600" />
-                Add trade
-              </Button>
-            </div>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowQuickAddBoq((v) => !v)}
+            >
+              <Plus className="h-3.5 w-3.5 text-[var(--st-orange)]" />
+              Quick-Add Activity
+            </Button>
+          </div>
+        </CardHeader>
 
-            {showAddTrade && (
-              <div className="flex gap-2 rounded-xl border border-orange-200 bg-orange-50/40 p-2.5">
+        <CardContent className="space-y-3">
+          {showQuickAddBoq && (
+            <form
+              onSubmit={handleQuickAddBoq}
+              className="grid gap-2.5 rounded-xl border border-[var(--st-orange)]/40 bg-[var(--st-orange-soft)] p-3.5 sm:grid-cols-4 items-end"
+            >
+              <div className="sm:col-span-2">
                 <Input
-                  placeholder="New trade name..."
-                  value={newTradeInput}
-                  onChange={(e) => setNewTradeInput(e.target.value)}
+                  label="Activity Description *"
+                  placeholder="e.g. Brick Masonry 1:4"
+                  value={quickBoqDesc}
+                  onChange={(e) => setQuickBoqDesc(e.target.value)}
                 />
-                <Button type="button" onClick={handleAddSiteTrade}>
-                  <Check className="h-4 w-4" />
-                  Save
+              </div>
+              <Input
+                label="Unit"
+                value={quickBoqUnit}
+                onChange={(e) => setQuickBoqUnit(e.target.value)}
+              />
+              <div className="flex items-end gap-2">
+                <Input
+                  label="Planned Qty"
+                  type="number"
+                  placeholder="100"
+                  value={quickBoqQty}
+                  onChange={(e) => setQuickBoqQty(e.target.value)}
+                />
+                <Button type="submit" size="sm" className="h-11 shrink-0">
+                  Add
                 </Button>
               </div>
-            )}
+            </form>
+          )}
 
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {siteTrades.map((trade) => (
-                <div
-                  key={trade}
-                  className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2"
+          {orderedBoqItems.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[var(--st-border)] bg-[var(--st-bg-secondary)] p-5 text-center text-sm">
+              <p className="font-semibold text-[var(--st-text)]">
+                No BOQ activities for this project yet.
+              </p>
+              <p className="mt-1 text-xs text-[var(--st-text-secondary)]">
+                Use <strong>Quick-Add Activity</strong> above or upload a BOQ PDF/Excel under{" "}
+                <Link
+                  href="/boq"
+                  className="font-semibold text-[var(--st-orange)] underline"
                 >
-                  <span className="text-sm font-medium text-slate-900">{trade}</span>
-                  <Stepper
-                    value={manpowerCounts[trade] || 0}
-                    onChange={(val) => {
-                      setManpowerCounts((prev) => ({
-                        ...prev,
-                        [trade]: Math.round(val),
-                      }));
-                    }}
-                  />
-                </div>
-              ))}
+                  Manage → BOQ &amp; WBS
+                </Link>
+                .
+              </p>
             </div>
-          </CardContent>
-        )}
-      </Card>
+          ) : (
+            orderedBoqItems.map((item) => {
+              const prevQty = previousQtyByBoq[item.id] || 0;
+              const yestQty = yesterdayQtyByBoq[item.id] || 0;
+              const todayQty = selectedBoqQty[item.id] || 0;
+              const newCum = prevQty + todayQty;
+              const derivedPct =
+                item.boqQty > 0
+                  ? Math.min(100, Math.round((newCum / item.boqQty) * 1000) / 10)
+                  : 0;
+              const attachedPhotosCount = photos.filter((p) => p.boqItemId === item.id).length;
 
-      {/* Collapsed Summary Card 2: Equipment */}
-      <Card>
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            setOpenEquipment((v) => !v);
-          }}
-          className="flex min-h-[60px] w-full items-center justify-between gap-3 p-4 text-left"
-        >
-          <div>
-            <p className="text-sm font-bold text-slate-900">
-              Equipment: {equipmentTotals.working} working · {equipmentTotals.idle} idle ·{" "}
-              {equipmentTotals.breakdown} down
-            </p>
-            <p className="text-xs text-slate-500">
-              {siteEquipmentList.length} item(s) configured for this site · Tap to edit
-            </p>
-          </div>
-          <ChevronDown
-            className={`h-5 w-5 shrink-0 text-slate-500 transition-transform ${
-              openEquipment ? "rotate-180" : ""
-            }`}
-          />
-        </button>
-
-        {openEquipment && (
-          <CardContent className="space-y-3 border-t border-slate-100 pt-4">
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={applyCopyYesterdayEquipment}
-              >
-                <Copy className="h-3.5 w-3.5 text-orange-600" />
-                Same as yesterday
-              </Button>
-            </div>
-            {siteEquipmentList.map((eq) => {
-              const counts = equipmentGrid[eq] || {
-                working: 0,
-                idle: 0,
-                breakdown: 0,
-              };
               return (
                 <div
-                  key={eq}
-                  className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between"
+                  key={item.id}
+                  className={`rounded-2xl border p-4 transition-colors ${
+                    todayQty > 0
+                      ? "border-[var(--st-orange)] bg-[var(--st-orange-soft)]/50"
+                      : "border-[var(--st-border)] bg-[var(--st-surface)]"
+                  }`}
                 >
-                  <span className="text-sm font-semibold text-slate-900">{eq}</span>
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    {(["working", "idle", "breakdown"] as const).map((field) => (
-                      <div key={field} className="flex flex-col items-center gap-1">
-                        <span className="capitalize text-slate-500">{field}</span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              hapticTap();
-                              setEquipmentGrid((prev) => ({
-                                ...prev,
-                                [eq]: {
-                                  ...(prev[eq] || { working: 0, idle: 0, breakdown: 0 }),
-                                  [field]: Math.max(0, (prev[eq]?.[field] || 0) - 1),
-                                },
-                              }));
-                            }}
-                            className="flex h-11 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white"
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <span className="w-6 text-center font-bold">{counts[field]}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              hapticTap();
-                              setEquipmentGrid((prev) => ({
-                                ...prev,
-                                [eq]: {
-                                  ...(prev[eq] || { working: 0, idle: 0, breakdown: 0 }),
-                                  [field]: (prev[eq]?.[field] || 0) + 1,
-                                },
-                              }));
-                            }}
-                            className="flex h-11 w-9 items-center justify-center rounded-lg border border-orange-300 bg-orange-50 text-orange-700"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-lg bg-[var(--st-orange-soft)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--st-orange)]">
+                          {item.itemNo}
+                        </span>
+                        <Badge variant="secondary">{item.section}</Badge>
+                        {yestQty > 0 && (
+                          <span className="text-[11px] text-[var(--st-text-secondary)]">
+                            Yesterday: {yestQty} {item.unit}
+                          </span>
+                        )}
                       </div>
-                    ))}
+                      <p className="mt-1.5 text-sm font-bold text-[var(--st-text)] sm:text-base">
+                        {item.description}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={derivedPct >= 100 ? "success" : todayQty > 0 ? "default" : "secondary"}
+                      className="tabular-nums"
+                    >
+                      {derivedPct}%
+                    </Badge>
                   </div>
+
+                  {/* Planned vs Cumulative Metrics */}
+                  <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl bg-[var(--st-bg-secondary)] px-3 py-2 text-xs tabular-nums">
+                    <div>
+                      <span className="text-[10px] uppercase text-[var(--st-text-secondary)]">
+                        Planned
+                      </span>
+                      <p className="font-semibold text-[var(--st-text)]">
+                        {item.boqQty} {item.unit}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase text-[var(--st-text-secondary)]">
+                        Previous
+                      </span>
+                      <p className="font-semibold text-[var(--st-text)]">
+                        {prevQty} {item.unit}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase text-[var(--st-text-secondary)]">
+                        Cumulative
+                      </span>
+                      <p className="font-bold text-[var(--st-orange)]">
+                        {newCum} {item.unit}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5">
+                    <ProgressBar
+                      value={derivedPct}
+                      showValue={false}
+                      size="sm"
+                      color={derivedPct >= 100 ? "green" : "orange"}
+                    />
+                  </div>
+
+                  {/* Actual Daily Quantity Controls */}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      {[1, 5, 10].map((inc) => (
+                        <button
+                          key={inc}
+                          type="button"
+                          onClick={() => updateBoqQty(item.id, todayQty + inc)}
+                          className="flex h-11 min-w-[46px] items-center justify-center rounded-xl border border-[var(--st-orange)]/40 bg-[var(--st-orange-soft)] px-2.5 text-sm font-bold text-[var(--st-orange)] active:scale-95"
+                        >
+                          +{inc}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPhotoTagBoqId(item.id);
+                          setActiveStep(2);
+                        }}
+                        className="flex h-11 items-center gap-1 rounded-xl border border-[var(--st-border)] bg-[var(--st-surface)] px-2.5 text-xs font-semibold text-[var(--st-text-secondary)] hover:border-[var(--st-orange)] hover:text-[var(--st-orange)]"
+                        title="Attach photo for this activity"
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                        <span>{attachedPhotosCount > 0 ? attachedPhotosCount : "Photo"}</span>
+                      </button>
+                    </div>
+                    <Stepper
+                      value={todayQty}
+                      onChange={(val) => updateBoqQty(item.id, val)}
+                    />
+                  </div>
+
+                  {todayQty > 0 && (
+                    <div className="mt-2.5">
+                      <input
+                        type="text"
+                        placeholder="Optional activity remark (location, grid, floor)..."
+                        value={boqRemarks[item.id] || ""}
+                        onChange={(e) =>
+                          setBoqRemarks((prev) => ({
+                            ...prev,
+                            [item.id]: e.target.value,
+                          }))
+                        }
+                        className="h-9 w-full rounded-lg border border-[var(--st-border)] bg-[var(--st-surface)] px-3 text-xs text-[var(--st-text)] placeholder:text-[var(--st-text-secondary)] focus:border-[var(--st-orange)] focus:outline-none"
+                      />
+                    </div>
+                  )}
                 </div>
               );
-            })}
-          </CardContent>
-        )}
+            })
+          )}
+
+          {!showOtherWork ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowOtherWork(true)}
+              className="text-[var(--st-orange)]"
+            >
+              <Plus className="h-4 w-4" />
+              Add non-BOQ / extra work note
+            </Button>
+          ) : (
+            <VoiceTextarea
+              label="Extra / Non-BOQ Work"
+              rows={2}
+              placeholder="Optional non-BOQ activity or variation work..."
+              value={otherExtraWork}
+              onChange={setOtherExtraWork}
+            />
+          )}
+        </CardContent>
       </Card>
     </div>
   );
 
-  const renderLogsSafetySubmitSection = () => (
+  // ── STEP 3: PHOTOGRAPHS & DOCUMENTATION ───────────────────────────────────
+  const renderStep3 = () => (
     <div className="st-animate-in space-y-4">
-      {/* Safety as 3 default toggles (CR Section 3 #5) */}
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ShieldCheck className="h-5 w-5 text-emerald-600" />
-            Safety Checks (Tap only if different)
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-2 sm:grid-cols-3">
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
-              setSafety((p) => ({ ...p, ppeUsed: !p.ppeUsed }));
-            }}
-            className={`flex min-h-[48px] items-center justify-between rounded-xl border px-3.5 text-sm font-semibold ${
-              safety.ppeUsed
-                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                : "border-red-300 bg-red-50 text-red-900"
-            }`}
-          >
-            <span>PPE Used</span>
-            <span>{safety.ppeUsed ? "Yes" : "No"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
-              setSafety((p) => ({ ...p, toolboxTalk: !p.toolboxTalk }));
-            }}
-            className={`flex min-h-[48px] items-center justify-between rounded-xl border px-3.5 text-sm font-semibold ${
-              safety.toolboxTalk
-                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                : "border-red-300 bg-red-50 text-red-900"
-            }`}
-          >
-            <span>Toolbox Talk</span>
-            <span>{safety.toolboxTalk ? "Yes" : "No"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
-              setSafety((p) => ({ ...p, incidentOccurred: !p.incidentOccurred }));
-            }}
-            className={`flex min-h-[48px] items-center justify-between rounded-xl border px-3.5 text-sm font-semibold ${
-              !safety.incidentOccurred
-                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                : "border-red-500 bg-red-600 text-white"
-            }`}
-          >
-            <span>Incident</span>
-            <span>{safety.incidentOccurred ? "Yes" : "No"}</span>
-          </button>
-        </CardContent>
-      </Card>
-
-      {/* Materials Received (Collapsed summary row) */}
-      <Card>
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            setOpenMaterials((v) => !v);
-          }}
-          className="flex min-h-[56px] w-full items-center justify-between p-4 text-left"
-        >
-          <div className="flex items-center gap-2">
-            <Package className="h-4 w-4 text-orange-600" />
-            <span className="text-sm font-bold text-slate-900">
-              Materials Received: {materials.length} delivery entry(s)
-            </span>
-          </div>
-          <ChevronDown
-            className={`h-5 w-5 text-slate-500 transition-transform ${
-              openMaterials ? "rotate-180" : ""
-            }`}
-          />
-        </button>
-        {openMaterials && (
-          <CardContent className="space-y-3 border-t border-slate-100 pt-4">
-            <div className="grid gap-2 sm:grid-cols-4 items-end">
-              <Input
-                label="Material"
-                placeholder="e.g. Cement"
-                value={matItem}
-                onChange={(e) => setMatItem(e.target.value)}
-              />
-              <Input
-                label="Qty"
-                type="number"
-                inputMode="decimal"
-                placeholder="200"
-                value={matQty}
-                onChange={(e) => setMatQty(e.target.value)}
-              />
-              <Input
-                label="Unit"
-                value={matUnit}
-                onChange={(e) => setMatUnit(e.target.value)}
-              />
-              <div className="flex gap-2 items-end">
-                <Input
-                  label="Challan #"
-                  placeholder="Ref #"
-                  value={matChallan}
-                  onChange={(e) => setMatChallan(e.target.value)}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-[48px]"
-                  onClick={() => {
-                    if (!matItem.trim()) return;
-                    hapticTap();
-                    setMaterials((prev) => [
-                      ...prev,
-                      {
-                        item: matItem.trim(),
-                        unit: matUnit.trim() || "Units",
-                        quantity: parseFloat(matQty) || 0,
-                        challanPhotoName: matChallan.trim() || undefined,
-                      },
-                    ]);
-                    setMatItem("");
-                    setMatQty("");
-                    setMatChallan("");
-                  }}
-                >
-                  <Plus className="h-4 w-4" />
-                  Add
-                </Button>
-              </div>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Camera className="h-4 w-4 text-[var(--st-orange)]" />
+                Site Photographs &amp; Evidence ({photos.length})
+              </CardTitle>
+              <p className="mt-0.5 text-xs text-[var(--st-text-secondary)]">
+                Tag to a work activity, capture or upload from gallery, and sync automatically
+              </p>
             </div>
-            {materials.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {materials.map((m, idx) => (
-                  <Badge key={idx} variant="secondary" className="px-2.5 py-1">
-                    {m.item}: {m.quantity} {m.unit}
-                    {m.challanPhotoName ? ` (${m.challanPhotoName})` : ""}
-                  </Badge>
-                ))}
-              </div>
+            {uploadingPhotos && (
+              <Badge variant="info" className="gap-1">
+                <RefreshCw className="h-3 w-3 animate-spin" />
+                Uploading...
+              </Badge>
             )}
-          </CardContent>
-        )}
-      </Card>
-
-      {/* Hindrances (Collapsed summary row) */}
-      <Card>
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            setOpenHindrances((v) => !v);
-          }}
-          className="flex min-h-[56px] w-full items-center justify-between p-4 text-left"
-        >
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-amber-500" />
-            <span className="text-sm font-bold text-slate-900">
-              Hindrances: {hindrances.length === 0 ? "None" : `${hindrances.length} active`}
-            </span>
           </div>
-          <ChevronDown
-            className={`h-5 w-5 text-slate-500 transition-transform ${
-              openHindrances ? "rotate-180" : ""
-            }`}
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          {/* Hidden camera, gallery & replace inputs */}
+          <input
+            ref={cameraCaptureRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            multiple
+            className="hidden"
+            onChange={async (e) => {
+              const files = e.target.files ? Array.from(e.target.files) : [];
+              e.target.value = "";
+              await onDropPhotos(files);
+            }}
           />
-        </button>
-        {openHindrances && (
-          <CardContent className="space-y-3 border-t border-slate-100 pt-4">
-            <div className="flex flex-wrap gap-2">
-              {HINDRANCE_CATEGORIES.map((cat) => {
-                const active = hindrances.some((h) => h.category === cat);
-                return (
+          <input
+            ref={galleryInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={async (e) => {
+              const files = e.target.files ? Array.from(e.target.files) : [];
+              e.target.value = "";
+              await onDropPhotos(files);
+            }}
+          />
+          <input
+            ref={replacePhotoInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleReplacePhotoFile}
+          />
+
+          {/* Activity Tag & Stage Controls */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select
+              label="Associate with Work Activity"
+              value={photoTagBoqId}
+              onChange={(e) => setPhotoTagBoqId(e.target.value)}
+              options={[
+                { value: "", label: "General Site Work" },
+                ...siteProjectBoq.map((b) => ({
+                  value: b.id,
+                  label: `${b.itemNo} · ${b.description}`,
+                })),
+              ]}
+            />
+            <div>
+              <p className="st-form-label">Photo Category / Stage</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(["BEFORE", "DURING", "AFTER"] as const).map((st) => (
                   <button
-                    key={cat}
+                    key={st}
                     type="button"
-                    onClick={() => toggleHindrance(cat)}
-                    className={`min-h-[44px] rounded-xl border px-3 text-xs font-semibold ${
-                      active
-                        ? "border-red-600 bg-red-600 text-white"
-                        : "border-slate-200 bg-white text-slate-700"
+                    onClick={() => {
+                      hapticTap();
+                      setPhotoStage(st);
+                    }}
+                    className={`min-h-[44px] rounded-xl text-xs font-bold transition-colors ${
+                      photoStage === st
+                        ? "bg-[var(--st-orange)] text-white shadow-xs"
+                        : "border border-[var(--st-border)] bg-[var(--st-bg-secondary)] text-[var(--st-text)] hover:border-[var(--st-orange)]"
                     }`}
                   >
-                    {cat}
+                    {st}
                   </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Primary Capture & Gallery Actions */}
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <Button
+              type="button"
+              size="lg"
+              loading={uploadingPhotos}
+              className="min-h-[52px]"
+              onClick={() => cameraCaptureRef.current?.click()}
+            >
+              <Camera className="h-5 w-5" />
+              Take Photo
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={uploadingPhotos}
+              className="min-h-[52px] border-dashed border-[var(--st-orange)]/60"
+              onClick={() => galleryInputRef.current?.click()}
+            >
+              <Images className="h-5 w-5 text-[var(--st-orange)]" />
+              Upload from Gallery
+            </Button>
+          </div>
+
+          {/* Compact Photo Grid */}
+          {photos.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[var(--st-border)] bg-[var(--st-bg-secondary)] px-4 py-8 text-center">
+              <Camera className="mx-auto h-8 w-8 text-[var(--st-text-secondary)] opacity-60" />
+              <p className="mt-2 text-sm font-semibold text-[var(--st-text)]">
+                No site photographs attached yet
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--st-text-secondary)]">
+                Photos are compressed automatically, stamped with GPS/time, and stored in your account until submission.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {photos.map((p) => {
+                const isCloudSynced =
+                  p.url.startsWith("/api/upload/file") || p.url.startsWith("https://");
+                return (
+                  <div
+                    key={p.id}
+                    className="overflow-hidden rounded-2xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)]"
+                  >
+                    <div className="relative aspect-[4/3] bg-[var(--st-bg)]">
+                      {isRenderableImageUrl(p.url) ? (
+                        <img
+                          src={p.url}
+                          alt={p.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-xs text-[var(--st-text-secondary)]">
+                          Preview queued on device
+                        </div>
+                      )}
+                      <div className="absolute left-2 top-2 flex items-center gap-1">
+                        <Badge variant="default" className="bg-slate-950/75 text-white backdrop-blur-xs">
+                          {p.stage}
+                        </Badge>
+                      </div>
+                      <div className="absolute right-2 top-2">
+                        {isCloudSynced ? (
+                          <Badge variant="success" className="gap-1 bg-slate-950/75 backdrop-blur-xs">
+                            <CloudUpload className="h-3 w-3" />
+                            Synced
+                          </Badge>
+                        ) : (
+                          <Badge variant="warning" className="gap-1 bg-slate-950/75 backdrop-blur-xs">
+                            <WifiOff className="h-3 w-3" />
+                            Local
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 p-3">
+                      <input
+                        type="text"
+                        value={p.workItemLabel}
+                        onChange={(e) =>
+                          setPhotos((prev) =>
+                            prev.map((row) =>
+                              row.id === p.id
+                                ? { ...row, workItemLabel: e.target.value }
+                                : row
+                            )
+                          )
+                        }
+                        placeholder="Caption or activity..."
+                        className="h-8 w-full rounded-lg border border-[var(--st-border)] bg-[var(--st-surface)] px-2.5 text-xs font-medium text-[var(--st-text)] focus:border-[var(--st-orange)] focus:outline-none"
+                      />
+
+                      <div className="flex items-center justify-between text-[11px] text-[var(--st-text-secondary)]">
+                        <span className="flex items-center gap-1 truncate">
+                          <MapPin className="h-3 w-3 shrink-0 text-[var(--st-orange)]" />
+                          {p.gps} · {p.takenAt}
+                        </span>
+                        <span className="shrink-0 tabular-nums">{p.sizeKb} KB</span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReplacingPhotoId(p.id);
+                            replacePhotoInputRef.current?.click();
+                          }}
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--st-border)] bg-[var(--st-surface)] py-1.5 text-xs font-semibold text-[var(--st-text)] hover:border-[var(--st-orange)]"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          Replace
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPhotos((prev) => prev.filter((row) => row.id !== p.id))
+                          }
+                          className="inline-flex items-center justify-center gap-1 rounded-lg border border-[var(--st-danger)]/30 bg-[var(--st-danger-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--st-danger)] hover:brightness-95"
+                          aria-label="Remove photo"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 );
               })}
             </div>
-            {hindrances.map((h) => (
-              <div
-                key={h.category}
-                className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50/70 p-2.5 text-sm"
-              >
-                <span className="font-medium text-red-900">{h.category}</span>
-                <Stepper
-                  label="Hours lost"
-                  value={h.hoursLost}
-                  step={0.5}
-                  onChange={(val) =>
-                    setHindrances((prev) =>
-                      prev.map((row) =>
-                        row.category === h.category ? { ...row, hoursLost: val } : row
-                      )
-                    )
-                  }
-                />
-              </div>
-            ))}
-          </CardContent>
-        )}
+          )}
+        </CardContent>
       </Card>
+    </div>
+  );
 
-      {/* Voice Notes + On-demand Quality Tests, Instructions, Tomorrow Plan (CR Section 3 #2) */}
-      <Card>
-        <CardContent className="space-y-4 p-4">
-          <VoiceTextarea
-            label="Site Notes (Tap mic for Voice-to-Text)"
-            rows={2}
-            placeholder="Quick remarks..."
-            value={notes}
-            onChange={setNotes}
-          />
-
-          <div className="flex flex-wrap gap-2">
-            {!showQualitySection && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setShowQualitySection(true);
-                  if (qualityChecks.length === 0) {
-                    setQualityChecks([{ testName: "Concrete Cubes", status: "PENDING" }]);
-                  }
-                }}
-              >
-                <TestTube2 className="h-4 w-4 text-orange-600" />
-                + Add Quality Test
-              </Button>
-            )}
-            {!showInstructionsInput && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowInstructionsInput(true)}
-              >
-                <MessageSquarePlus className="h-4 w-4 text-orange-600" />
-                + Add Instruction
-              </Button>
-            )}
-            {!showTomorrowInput && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowTomorrowInput(true)}
-              >
-                <CalendarClock className="h-4 w-4 text-orange-600" />
-                + Add Plan for Tomorrow
-              </Button>
-            )}
+  // ── STEP 4: LOGS & SUBMISSION ─────────────────────────────────────────────
+  const renderStep4 = () => (
+    <div className="st-animate-in space-y-3.5">
+      {/* A. Safety Checks */}
+      <ExpandableSection
+        title="A. Safety Checks (HSE)"
+        subtitle={
+          safety.incidentOccurred
+            ? "Incident flagged — document details in Site Notes"
+            : `PPE: ${safety.ppeUsed ? "Yes" : "No"} · Toolbox Talk: ${safety.toolboxTalk ? "Yes" : "No"}`
+        }
+        icon={<ShieldCheck className="h-4 w-4 text-[var(--st-success)]" />}
+        badge={
+          <Badge variant={safety.incidentOccurred ? "destructive" : "success"}>
+            {safety.incidentOccurred ? "Incident" : "Compliant"}
+          </Badge>
+        }
+        open={openSafety}
+        onToggle={() => setOpenSafety((v) => !v)}
+      >
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          {/* PPE Used */}
+          <div className="rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] p-3">
+            <p className="text-xs font-semibold text-[var(--st-text)]">PPE Used</p>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              {[true, false].map((val) => (
+                <button
+                  key={String(val)}
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setSafety((p) => ({ ...p, ppeUsed: val }));
+                  }}
+                  className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors ${
+                    safety.ppeUsed === val
+                      ? val
+                        ? "bg-[var(--st-success)] text-white"
+                        : "bg-[var(--st-danger)] text-white"
+                      : "border border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text-secondary)]"
+                  }`}
+                >
+                  {val ? "Yes" : "No"}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {showQualitySection && (
-            <div className="space-y-2 rounded-xl border border-slate-200 p-3">
-              <p className="text-xs font-bold uppercase text-slate-600">
-                Quality Tests Today
-              </p>
-              {qualityChecks.map((qc, idx) => (
-                <div
-                  key={`${qc.testName}-${idx}`}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 p-2"
-                >
-                  <span className="text-sm font-medium text-slate-800">
-                    {qc.testName}
-                  </span>
-                  <div className="flex gap-1.5">
-                    {(["PASS", "FAIL", "PENDING"] as const).map((status) => (
-                      <button
-                        key={status}
-                        type="button"
-                        onClick={() => {
-                          hapticTap();
-                          setQualityChecks((prev) =>
-                            prev.map((row, i) =>
-                              i === idx ? { ...row, status } : row
-                            )
-                          );
-                        }}
-                        className={`min-h-[40px] rounded-lg px-2.5 text-xs font-semibold ${
-                          qc.status === status
-                            ? status === "PASS"
-                              ? "bg-emerald-600 text-white"
-                              : status === "FAIL"
-                                ? "bg-red-600 text-white"
-                                : "bg-orange-600 text-white"
-                            : "border border-slate-200 bg-white text-slate-600"
-                        }`}
-                      >
-                        {status}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              <div className="flex gap-2">
-                <Input
-                  placeholder="Add test (e.g. Slump Test)..."
-                  value={customTestName}
-                  onChange={(e) => setCustomTestName(e.target.value)}
-                />
-                <Button
+          {/* Toolbox Talk */}
+          <div className="rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] p-3">
+            <p className="text-xs font-semibold text-[var(--st-text)]">Toolbox Talk</p>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              {[true, false].map((val) => (
+                <button
+                  key={String(val)}
                   type="button"
-                  variant="outline"
                   onClick={() => {
-                    if (!customTestName.trim()) return;
-                    setQualityChecks((prev) => [
-                      ...prev,
-                      { testName: customTestName.trim(), status: "PENDING" },
-                    ]);
-                    setCustomTestName("");
+                    hapticTap();
+                    setSafety((p) => ({ ...p, toolboxTalk: val }));
                   }}
+                  className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors ${
+                    safety.toolboxTalk === val
+                      ? val
+                        ? "bg-[var(--st-success)] text-white"
+                        : "bg-[var(--st-warning)] text-slate-950"
+                      : "border border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text-secondary)]"
+                  }`}
                 >
-                  <Plus className="h-4 w-4" />
-                  Add
-                </Button>
+                  {val ? "Yes" : "No"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Incident */}
+          <div className="rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] p-3">
+            <p className="text-xs font-semibold text-[var(--st-text)]">Incident Occurred</p>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              {[false, true].map((val) => (
+                <button
+                  key={String(val)}
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setSafety((p) => ({ ...p, incidentOccurred: val }));
+                    if (val) setOpenSiteNotes(true);
+                  }}
+                  className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors ${
+                    safety.incidentOccurred === val
+                      ? val
+                        ? "bg-[var(--st-danger)] text-white"
+                        : "bg-[var(--st-success)] text-white"
+                      : "border border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text-secondary)]"
+                  }`}
+                >
+                  {val ? "Yes" : "No"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        {safety.incidentOccurred && (
+          <div className="rounded-xl border border-[var(--st-danger)]/40 bg-[var(--st-danger-soft)] p-3 text-xs font-medium text-[var(--st-danger)]">
+            Incident reported: please record full details, personnel involved, and immediate action in <strong>D. Site Notes</strong> below.
+          </div>
+        )}
+      </ExpandableSection>
+
+      {/* B. Materials Received */}
+      <ExpandableSection
+        title="B. Materials Received"
+        subtitle={
+          materials.length === 0
+            ? "No deliveries logged today"
+            : `${materials.length} material delivery entry(s)`
+        }
+        icon={<Package className="h-4 w-4" />}
+        badge={<Badge variant={materials.length > 0 ? "info" : "secondary"}>{materials.length}</Badge>}
+        open={openMaterials}
+        onToggle={() => setOpenMaterials((v) => !v)}
+      >
+        <div className="grid gap-2.5 sm:grid-cols-4 items-end">
+          <Input
+            label="Material"
+            placeholder="e.g. OPC Cement"
+            value={matItem}
+            onChange={(e) => setMatItem(e.target.value)}
+          />
+          <Input
+            label="Quantity"
+            type="number"
+            inputMode="decimal"
+            placeholder="200"
+            value={matQty}
+            onChange={(e) => setMatQty(e.target.value)}
+          />
+          <Input
+            label="Unit"
+            value={matUnit}
+            onChange={(e) => setMatUnit(e.target.value)}
+          />
+          <Input
+            label="Supplier / Challan #"
+            placeholder="Ref #"
+            value={matChallan}
+            onChange={(e) => setMatChallan(e.target.value)}
+          />
+        </div>
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (!matItem.trim()) {
+                toast({ type: "error", title: "Enter material name first" });
+                return;
+              }
+              hapticTap();
+              setMaterials((prev) => [
+                ...prev,
+                {
+                  item: matItem.trim(),
+                  unit: matUnit.trim() || "Units",
+                  quantity: parseFloat(matQty) || 0,
+                  challanPhotoName: matChallan.trim() || undefined,
+                },
+              ]);
+              setMatItem("");
+              setMatQty("");
+              setMatChallan("");
+            }}
+          >
+            <Plus className="h-4 w-4 text-[var(--st-orange)]" />
+            Add Delivery
+          </Button>
+        </div>
+
+        {materials.length > 0 && (
+          <div className="space-y-2">
+            {materials.map((m, idx) => (
+              <div
+                key={`${m.item}-${idx}`}
+                className="flex items-center justify-between gap-2 rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] px-3 py-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-[var(--st-text)]">
+                    {m.item} · {m.quantity} {m.unit}
+                  </p>
+                  <p className="text-[var(--st-text-secondary)]">
+                    Delivery Date: {date}
+                    {m.challanPhotoName ? ` · Ref: ${m.challanPhotoName}` : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMaterials((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                  className="rounded-lg p-1.5 text-[var(--st-text-secondary)] hover:bg-[var(--st-danger-soft)] hover:text-[var(--st-danger)]"
+                  aria-label="Remove material"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </ExpandableSection>
+
+      {/* C. Hindrances */}
+      <ExpandableSection
+        title="C. Hindrances & Delays"
+        subtitle={
+          hindrances.length === 0
+            ? "No active site hindrances"
+            : `${hindrances.length} active hindrance(s)`
+        }
+        icon={<AlertTriangle className="h-4 w-4 text-[var(--st-warning)]" />}
+        badge={
+          <Badge variant={hindrances.length > 0 ? "warning" : "secondary"}>
+            {hindrances.length}
+          </Badge>
+        }
+        open={openHindrances}
+        onToggle={() => setOpenHindrances((v) => !v)}
+      >
+        <div className="flex flex-wrap gap-2">
+          {HINDRANCE_CATEGORIES.map((cat) => {
+            const active = hindrances.some((h) => h.category === cat);
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => toggleHindrance(cat)}
+                className={`min-h-[40px] rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                  active
+                    ? "border-[var(--st-danger)] bg-[var(--st-danger)] text-white"
+                    : "border-[var(--st-border)] bg-[var(--st-bg-secondary)] text-[var(--st-text)] hover:border-[var(--st-orange)]"
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
+        </div>
+
+        {hindrances.map((h) => (
+          <div
+            key={h.category}
+            className="space-y-2 rounded-xl border border-[var(--st-danger)]/35 bg-[var(--st-danger-soft)] p-3 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Badge variant="destructive">OPEN</Badge>
+                <span className="text-sm font-bold text-[var(--st-text)]">
+                  {h.category}
+                </span>
+              </div>
+              <Stepper
+                label="Hours lost"
+                value={h.hoursLost}
+                step={0.5}
+                onChange={(val) =>
+                  setHindrances((prev) =>
+                    prev.map((row) =>
+                      row.category === h.category ? { ...row, hoursLost: val } : row
+                    )
+                  )
+                }
+              />
+            </div>
+            <input
+              type="text"
+              placeholder="Hindrance description / impact / responsible party..."
+              value={h.notes || ""}
+              onChange={(e) =>
+                setHindrances((prev) =>
+                  prev.map((row) =>
+                    row.category === h.category
+                      ? { ...row, notes: e.target.value }
+                      : row
+                  )
+                )
+              }
+              className="h-9 w-full rounded-lg border border-[var(--st-border)] bg-[var(--st-surface)] px-3 text-xs text-[var(--st-text)] placeholder:text-[var(--st-text-secondary)] focus:border-[var(--st-orange)] focus:outline-none"
+            />
+          </div>
+        ))}
+      </ExpandableSection>
+
+      {/* D. Site Notes */}
+      <ExpandableSection
+        title="D. Site Notes"
+        subtitle="General progress observations, visits, or weather remarks"
+        icon={<FileText className="h-4 w-4" />}
+        badge={notes.trim() ? <Badge variant="success">Added</Badge> : undefined}
+        open={openSiteNotes}
+        onToggle={() => setOpenSiteNotes((v) => !v)}
+      >
+        <VoiceTextarea
+          label="Site Engineer Remarks (Voice-to-Text supported)"
+          rows={4}
+          placeholder="Summarize key site observations, crew productivity, or coordination notes..."
+          value={notes}
+          onChange={setNotes}
+        />
+      </ExpandableSection>
+
+      {/* E. Quality Tests */}
+      <ExpandableSection
+        title="E. Quality Tests"
+        subtitle={
+          qualityChecks.length === 0
+            ? "Concrete cubes, slump, compaction, or lab tests"
+            : `${qualityChecks.length} test(s) logged`
+        }
+        icon={<TestTube2 className="h-4 w-4" />}
+        badge={
+          <Badge variant={qualityChecks.length > 0 ? "info" : "secondary"}>
+            {qualityChecks.length}
+          </Badge>
+        }
+        open={openQuality}
+        onToggle={() => {
+          setOpenQuality((v) => {
+            const next = !v;
+            if (next && qualityChecks.length === 0) {
+              setQualityChecks([{ testName: "Concrete Cubes", status: "PENDING" }]);
+            }
+            return next;
+          });
+        }}
+      >
+        <div className="space-y-2">
+          {qualityChecks.map((qc, idx) => (
+            <div
+              key={`${qc.testName}-${idx}`}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--st-border)] bg-[var(--st-bg-secondary)] p-2.5"
+            >
+              <span className="text-sm font-semibold text-[var(--st-text)]">
+                {qc.testName}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {(["PASS", "FAIL", "PENDING"] as const).map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => {
+                      hapticTap();
+                      setQualityChecks((prev) =>
+                        prev.map((row, i) => (i === idx ? { ...row, status } : row))
+                      );
+                    }}
+                    className={`min-h-[38px] rounded-lg px-2.5 text-xs font-bold transition-colors ${
+                      qc.status === status
+                        ? status === "PASS"
+                          ? "bg-[var(--st-success)] text-white"
+                          : status === "FAIL"
+                            ? "bg-[var(--st-danger)] text-white"
+                            : "bg-[var(--st-orange)] text-white"
+                        : "border border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text-secondary)]"
+                    }`}
+                  >
+                    {status}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setQualityChecks((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                  className="rounded-lg p-1.5 text-[var(--st-text-secondary)] hover:text-[var(--st-danger)]"
+                  aria-label="Remove test"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </div>
             </div>
-          )}
-
-          {showInstructionsInput && (
-            <VoiceTextarea
-              label="Instructions / RFI Logged Today"
-              rows={2}
-              placeholder="Client / Consultant instructions..."
-              value={instructions}
-              onChange={setInstructions}
+          ))}
+          <div className="flex gap-2">
+            <Input
+              placeholder="Add quality test (e.g. Slump Test, Rebar Pull)..."
+              value={customTestName}
+              onChange={(e) => setCustomTestName(e.target.value)}
             />
-          )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (!customTestName.trim()) return;
+                setQualityChecks((prev) => [
+                  ...prev,
+                  { testName: customTestName.trim(), status: "PENDING" },
+                ]);
+                setCustomTestName("");
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Add
+            </Button>
+          </div>
+        </div>
+      </ExpandableSection>
 
-          {showTomorrowInput && (
-            <VoiceTextarea
-              label="Plan for Tomorrow (Voice-enabled)"
-              rows={2}
-              placeholder="Target work for tomorrow..."
-              value={planForTomorrow}
-              onChange={setPlanForTomorrow}
-            />
-          )}
+      {/* F. Site Instructions */}
+      <ExpandableSection
+        title="F. Site Instructions & RFIs"
+        subtitle="Client, consultant, or structural instructions issued today"
+        icon={<MessageSquarePlus className="h-4 w-4" />}
+        badge={instructions.trim() ? <Badge variant="info">Logged</Badge> : undefined}
+        open={openInstructions}
+        onToggle={() => setOpenInstructions((v) => !v)}
+      >
+        <VoiceTextarea
+          label="Instructions / RFI Logged Today"
+          rows={3}
+          placeholder="Record verbal or written site instructions from client/consultant..."
+          value={instructions}
+          onChange={setInstructions}
+        />
+      </ExpandableSection>
+
+      {/* G. Plan for Tomorrow */}
+      <ExpandableSection
+        title="G. Plan for Tomorrow"
+        subtitle="Target activities, crew allocation, and material requirements"
+        icon={<CalendarClock className="h-4 w-4" />}
+        badge={planForTomorrow.trim() ? <Badge variant="success">Planned</Badge> : undefined}
+        open={openTomorrow}
+        onToggle={() => setOpenTomorrow((v) => !v)}
+      >
+        <VoiceTextarea
+          label="Tomorrow's Work Plan (Voice-enabled)"
+          rows={3}
+          placeholder="List priority activities, pours, or inspections scheduled for tomorrow..."
+          value={planForTomorrow}
+          onChange={setPlanForTomorrow}
+        />
+      </ExpandableSection>
+
+      {/* H. Photo Summary */}
+      <Card>
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--st-orange-soft)] text-[var(--st-orange)]">
+              <Camera className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[var(--st-text)]">
+                H. Photo Evidence Summary ({photos.length})
+              </p>
+              <p className="text-xs text-[var(--st-text-secondary)]">
+                {photos.length === 0
+                  ? "No site photos attached yet"
+                  : `${photos.length} photo(s) ready to attach with this DPR`}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setActiveStep(2)}
+            >
+              Open Evidence Gallery
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setCameraOpen(true)}
+            >
+              <Camera className="h-4 w-4" />
+              Quick Snap
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>
   );
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 pb-32 md:pb-24">
-      {/* Header with Saved on phone green pill + overflow menu for Backdate */}
+    <div className="mx-auto max-w-6xl space-y-4 pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))] md:pb-8">
+      {/* Top DPR Header Bar */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Link href="/dashboard">
-            <Button variant="ghost" size="icon" aria-label="Back to Today">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link href="/dprs">
+            <Button variant="ghost" size="icon" aria-label="Back to DPRs">
               <ArrowLeft className="h-5 w-5" />
             </Button>
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-bold text-slate-900 sm:text-2xl">
+            <h1 className="truncate text-lg font-bold tracking-tight text-[var(--st-text)] sm:text-2xl">
               New DPR · {date}
             </h1>
-            <p className="text-[11px] text-slate-500 sm:text-xs">
+            <p className="truncate text-xs text-[var(--st-text-secondary)]">
               {resumedDraft
-                ? "Resumed saved visit · Stored until Submit"
-                : "90s Target · Stored until Submit DPR"}
+                ? "Resumed saved draft · Autosaved until Submit"
+                : lastAutosavedAt
+                  ? `Autosaved at ${lastAutosavedAt}`
+                  : "4-Step Field Inspection · Offline-Ready"}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 sm:text-xs">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-            <span className="sm:hidden">{isOnline ? "Saved · Synced" : "Saved"}</span>
-            <span className="hidden sm:inline">
-              {isOnline ? "Saved on phone · Synced" : "Saved on phone"}
-            </span>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Docked Quick Photo Button (Zero overlap on mobile!) */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setCameraOpen(true)}
+            className="h-9 px-2.5 sm:px-3"
+          >
+            <Camera className="h-4 w-4 text-[var(--st-orange)]" />
+            <span className="tabular-nums">{photos.length}</span>
+          </Button>
+
+          <span className="hidden items-center gap-1 rounded-full bg-[var(--st-success-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--st-success)] sm:inline-flex">
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            {isOnline ? "Synced" : "Saved on phone"}
           </span>
 
           <DropdownMenu>
-            <DropdownMenuTrigger className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-orange-50">
+            <DropdownMenuTrigger
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text)] hover:border-[var(--st-orange)]"
+              aria-label="More DPR options"
+            >
               <MoreVertical className="h-4 w-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent className="w-56">
-              <DropdownMenuItem onClick={() => setShowBackdate((v) => !v)}>
-                <Calendar className="h-4 w-4 text-orange-600" />
-                {showBackdate ? "Hide backdate picker" : "Backdate report"}
-              </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => {
                   applySameWorkAsYesterday();
@@ -1947,8 +2735,12 @@ export default function NewDPRPage() {
                   applyCopyYesterdayEquipment();
                 }}
               >
-                <Sparkles className="h-4 w-4 text-orange-600" />
+                <Sparkles className="h-4 w-4 text-[var(--st-orange)]" />
                 Copy all from yesterday
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => performSave(false)}>
+                <Save className="h-4 w-4 text-[var(--st-orange)]" />
+                Save draft &amp; exit
               </DropdownMenuItem>
               <DropdownMenuItem destructive onClick={handleClearVisitDraft}>
                 <Trash2 className="h-4 w-4" />
@@ -1959,68 +2751,194 @@ export default function NewDPRPage() {
         </div>
       </div>
 
-      {/* Progress Bar visible on every screen */}
-      <div className="rounded-xl border border-orange-200 bg-white p-3">
-        <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-orange-800">
-          <span>
-            {isMobile
-              ? `${mobileStep + 1}. ${MOBILE_STEPS[mobileStep]}`
-              : "All 4 Sections (Desktop View)"}
-          </span>
-          <span>
-            {isMobile
-              ? `Step ${mobileStep + 1} of ${MOBILE_STEPS.length}`
-              : `${Object.values(selectedBoqQty).filter((q) => q > 0).length} BOQ item(s) · ${photos.length} photo(s)`}
-          </span>
+      {/* Professional 4-Step Interactive Indicator (Mobile & Desktop) */}
+      <Card className="p-3 sm:p-4">
+        <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+          {DPR_STEPS.map((st) => {
+            const isCurrent = activeStep === st.id;
+            const isDone = stepCompleted[st.id] && !isCurrent;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  setActiveStep(st.id);
+                }}
+                className={`flex flex-col items-start gap-1 rounded-xl border p-2 text-left transition-all sm:flex-row sm:items-center sm:gap-2.5 sm:px-3 sm:py-2.5 ${
+                  isCurrent
+                    ? "border-[var(--st-orange)] bg-[var(--st-orange-soft)] text-[var(--st-text)]"
+                    : isDone
+                      ? "border-[var(--st-success)]/40 bg-[var(--st-bg-secondary)] text-[var(--st-text)] hover:border-[var(--st-orange)]"
+                      : "border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-text-secondary)] hover:border-[var(--st-orange)]"
+                }`}
+              >
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                    isCurrent
+                      ? "bg-[var(--st-orange)] text-white"
+                      : isDone
+                        ? "bg-[var(--st-success)] text-white"
+                        : "bg-[var(--st-bg-secondary)] text-[var(--st-text-secondary)]"
+                  }`}
+                >
+                  {isDone ? <Check className="h-3.5 w-3.5" /> : st.id + 1}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[11px] font-bold sm:text-xs">
+                    {st.short}
+                  </p>
+                  <p className="hidden truncate text-[10px] text-[var(--st-text-secondary)] lg:block">
+                    {isCurrent ? "Current step" : isDone ? "Completed" : "Pending"}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
         </div>
-        <div className="h-2.5 w-full overflow-hidden rounded-full bg-orange-100">
-          <div
-            className="h-full rounded-full bg-[#EA580C]"
-            style={{
-              width: isMobile
-                ? `${((mobileStep + 1) / MOBILE_STEPS.length) * 100}%`
-                : "100%",
-            }}
-          />
+      </Card>
+
+      {/* Main Content + Desktop Contextual Report Summary Rail */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px] lg:items-start">
+        <div className="min-w-0 space-y-4">
+          {activeStep === 0 && renderStep1()}
+          {activeStep === 1 && renderStep2()}
+          {activeStep === 2 && renderStep3()}
+          {activeStep === 3 && renderStep4()}
+
+          {/* Desktop Inline Step Navigation Bar (never overlaps fields) */}
+          <div className="hidden items-center justify-between gap-3 rounded-2xl border border-[var(--st-border)] bg-[var(--st-surface)] p-4 md:flex">
+            <div className="flex items-center gap-2">
+              {activeStep > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    hapticTap();
+                    setActiveStep((s) => s - 1);
+                  }}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Previous Step
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                loading={saving}
+                onClick={() => performSave(false)}
+              >
+                <Save className="h-4 w-4" />
+                Save Draft
+              </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              {activeStep < DPR_STEPS.length - 1 ? (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setActiveStep((s) => s + 1);
+                  }}
+                >
+                  Continue to {DPR_STEPS[activeStep + 1].short}
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  loading={saving}
+                  onClick={handleAttemptSubmit}
+                >
+                  <Send className="h-4 w-4" />
+                  Submit DPR
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
+
+        {/* Desktop Sticky Contextual Report Summary */}
+        <aside className="hidden space-y-4 lg:sticky lg:top-20 lg:block">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm uppercase tracking-wide text-[var(--st-text-secondary)]">
+                Live Report Summary
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              <div className="space-y-1.5 rounded-xl bg-[var(--st-bg-secondary)] p-3">
+                <p className="font-bold text-[var(--st-text)]">
+                  {activeSite?.name || "No site selected"}
+                </p>
+                <p className="text-[var(--st-text-secondary)]">
+                  {date} · {weather}
+                  {workStopped ? ` · ${hoursLost}h lost` : ""}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 tabular-nums">
+                <div className="rounded-xl border border-[var(--st-border)] p-2.5">
+                  <span className="text-[10px] uppercase text-[var(--st-text-secondary)]">
+                    BOQ Logged
+                  </span>
+                  <p className="mt-0.5 text-base font-bold text-[var(--st-text)]">
+                    {activeBoqCount}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[var(--st-border)] p-2.5">
+                  <span className="text-[10px] uppercase text-[var(--st-text-secondary)]">
+                    Photos
+                  </span>
+                  <p className="mt-0.5 text-base font-bold text-[var(--st-text)]">
+                    {photos.length}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[var(--st-border)] p-2.5">
+                  <span className="text-[10px] uppercase text-[var(--st-text-secondary)]">
+                    Manpower
+                  </span>
+                  <p className="mt-0.5 text-base font-bold text-[var(--st-text)]">
+                    {manpowerTotal}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[var(--st-border)] p-2.5">
+                  <span className="text-[10px] uppercase text-[var(--st-text-secondary)]">
+                    Hindrances
+                  </span>
+                  <p className="mt-0.5 text-base font-bold text-[var(--st-text)]">
+                    {hindrances.length}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-[var(--st-border)] pt-3">
+                <Button
+                  type="button"
+                  className="w-full"
+                  loading={saving}
+                  onClick={handleAttemptSubmit}
+                >
+                  <Send className="h-4 w-4" />
+                  Submit DPR
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  loading={saving}
+                  onClick={() => performSave(false)}
+                >
+                  <Save className="h-4 w-4" />
+                  Save Draft &amp; Exit
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </aside>
       </div>
 
-      {/* ONLY render mobile OR desktop layout so Step 1 NEVER appears twice in DOM! */}
-      {isMobile ? (
-        <div
-          className="space-y-4"
-          onTouchStart={(e) => {
-            touchStartXRef.current = e.touches[0]?.clientX ?? null;
-          }}
-          onTouchEnd={(e) => {
-            if (touchStartXRef.current === null) return;
-            const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartXRef.current;
-            touchStartXRef.current = null;
-            if (Math.abs(dx) < 60) return;
-            if (dx < 0 && mobileStep < MOBILE_STEPS.length - 1) {
-              hapticTap();
-              setMobileStep((s) => s + 1);
-            } else if (dx > 0 && mobileStep > 0) {
-              hapticTap();
-              setMobileStep((s) => s - 1);
-            }
-          }}
-        >
-          {mobileStep === 0 && renderSiteWeatherSection()}
-          {mobileStep === 1 && renderBoqWorkSection()}
-          {mobileStep === 2 && renderManpowerEquipmentSection()}
-          {mobileStep === 3 && renderLogsSafetySubmitSection()}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {renderSiteWeatherSection()}
-          {renderBoqWorkSection()}
-          {renderManpowerEquipmentSection()}
-          {renderLogsSafetySubmitSection()}
-        </div>
-      )}
-
-      {/* Floating Camera Button + Series Mode available on EVERY step */}
+      {/* Camera Bottom Sheet (triggered from header/step buttons — NO overlapping floating FAB!) */}
       <FloatingCameraDrawer
         photos={photos}
         boqItems={siteProjectBoq}
@@ -2032,19 +2950,21 @@ export default function NewDPRPage() {
         onRemovePhoto={(id) => setPhotos((prev) => prev.filter((p) => p.id !== id))}
         open={cameraOpen}
         onOpenChange={setCameraOpen}
+        showFloatingButton={false}
       />
 
-      {/* Sticky Footer Bar with Submit on EVERY step */}
-      <div className="fixed bottom-16 left-0 right-0 z-20 flex items-center justify-between gap-2 border-t border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur md:bottom-0 md:left-64">
-        <div className="flex items-center gap-2">
-          {isMobile && mobileStep > 0 && (
+      {/* Mobile-Only Sticky Action Bar docked cleanly ABOVE MobileBottomNav */}
+      <div className="fixed bottom-[calc(4.05rem+env(safe-area-inset-bottom,0px))] left-0 right-0 z-20 flex items-center justify-between gap-2 border-t border-[var(--st-border)] bg-[var(--st-surface)]/95 px-3 py-2.5 shadow-lg backdrop-blur-md md:hidden">
+        <div className="flex items-center gap-1.5">
+          {activeStep > 0 && (
             <Button
               type="button"
               variant="outline"
-              className="min-h-[48px]"
+              size="sm"
+              className="h-11 px-3"
               onClick={() => {
                 hapticTap();
-                setMobileStep((s) => s - 1);
+                setActiveStep((s) => s - 1);
               }}
             >
               <ChevronLeft className="h-4 w-4" />
@@ -2054,47 +2974,48 @@ export default function NewDPRPage() {
           <Button
             type="button"
             variant="outline"
-            className="min-h-[48px]"
+            size="sm"
+            className="h-11 px-3"
             loading={saving}
             onClick={() => performSave(false)}
+            aria-label="Save Draft"
           >
             <Save className="h-4 w-4" />
-            <span className="hidden sm:inline">Draft</span>
           </Button>
         </div>
 
-        <div className="flex flex-1 items-center justify-end gap-2">
-          {isMobile && mobileStep < MOBILE_STEPS.length - 1 && (
+        <div className="flex flex-1 items-center justify-end gap-1.5">
+          {activeStep < DPR_STEPS.length - 1 ? (
             <Button
               type="button"
-              variant="secondary"
-              className="min-h-[48px] flex-1"
+              className="h-11 flex-1"
               onClick={() => {
                 hapticTap();
-                setMobileStep((s) => s + 1);
+                setActiveStep((s) => s + 1);
               }}
             >
-              Next
+              Next: {DPR_STEPS[activeStep + 1].short}
               <ChevronRight className="h-4 w-4" />
             </Button>
+          ) : (
+            <Button
+              type="button"
+              className="h-11 flex-1"
+              loading={saving}
+              onClick={handleAttemptSubmit}
+            >
+              <Send className="h-4 w-4" />
+              Submit DPR
+            </Button>
           )}
-          <Button
-            type="button"
-            className="min-h-[48px] px-4 sm:px-6"
-            loading={saving}
-            onClick={handleAttemptSubmit}
-          >
-            <Send className="h-4 w-4" />
-            Submit DPR
-          </Button>
         </div>
       </div>
 
-      {/* Non-blocking Missing-Data Warning Modal (CR 4 #7) */}
+      {/* Non-blocking Missing-Data Warning Modal */}
       <Dialog open={warningModalOpen} onOpenChange={setWarningModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-amber-700">
+            <DialogTitle className="flex items-center gap-2 text-[var(--st-warning)]">
               <AlertTriangle className="h-5 w-5" />
               Quick Check Before Submit
             </DialogTitle>
@@ -2106,9 +3027,9 @@ export default function NewDPRPage() {
             {missingWarnings.map((w) => (
               <div
                 key={w}
-                className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-amber-900"
+                className="flex items-start gap-2 rounded-xl border border-[var(--st-warning)]/40 bg-[var(--st-warning-soft)] p-3 text-[var(--st-text)]"
               >
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--st-warning)]" />
                 <span>{w}</span>
               </div>
             ))}
@@ -2119,11 +3040,11 @@ export default function NewDPRPage() {
               variant="outline"
               onClick={() => {
                 setWarningModalOpen(false);
-                setCameraOpen(true);
+                setActiveStep(2);
               }}
             >
-              <Camera className="h-4 w-4 text-orange-600" />
-              Snap Photo Now
+              <Camera className="h-4 w-4 text-[var(--st-orange)]" />
+              Add Photos
             </Button>
             <Button
               type="button"
@@ -2141,12 +3062,12 @@ export default function NewDPRPage() {
 
       {/* Brief Success Animation Overlay */}
       {submittedSuccess && (
-        <div className="st-animate-in fixed inset-0 z-50 flex flex-col items-center justify-center bg-emerald-600/95 text-white">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-emerald-600 shadow-xl">
+        <div className="st-animate-in fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#21A179]/95 text-white">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-[#21A179] shadow-xl">
             <CheckCircle2 className="h-12 w-12" />
           </div>
           <h2 className="mt-4 text-2xl font-bold">Report Submitted!</h2>
-          <p className="mt-1 text-sm text-emerald-100">
+          <p className="mt-1 text-sm text-white/90">
             {isOnline ? "Synced & updated BOQ progress" : "Saved on phone, will sync"}
           </p>
         </div>
